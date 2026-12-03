@@ -10,7 +10,7 @@ import time
 from typing import Protocol
 
 from key_value.aio.protocols.key_value import AsyncKeyValue
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from config.toolsets import READ_TOOLSETS, Toolset
 
@@ -26,6 +26,11 @@ _INDEX = "__index__"
 def hash_secret(secret: str) -> str:
     """SHA-256 is appropriate here: secrets are 256-bit random, not human passwords."""
     return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def _short(exc: ValidationError) -> str:
+    """One readable line instead of pydantic's multi-line report."""
+    return "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
 
 
 class MachineClient(BaseModel):
@@ -99,18 +104,21 @@ class StoreMachineRegistry:
             raise ValueError(f"lifetime must be 1..{MAX_LIFETIME_DAYS} days")
         now = time.time()
         secret = secrets.token_urlsafe(32)
-        client = MachineClient(
-            client_id="mc_" + secrets.token_hex(8),
-            secret_hash=hash_secret(secret),
-            owner=owner,
-            tenant_id=tenant_id,
-            installation_id=installation_id,
-            toolsets=sorted(toolsets or READ_TOOLSETS),  # read-only by default
-            repo_allowlist=repo_allowlist,
-            created_at=now,
-            expires_at=now + days * _DAY,
-            rotate_by=now + min(rotate_days, days) * _DAY,
-        )
+        try:
+            client = MachineClient(
+                client_id="mc_" + secrets.token_hex(8),
+                secret_hash=hash_secret(secret),
+                owner=owner,
+                tenant_id=tenant_id,
+                installation_id=installation_id,
+                toolsets=sorted(toolsets or READ_TOOLSETS),  # read-only by default
+                repo_allowlist=repo_allowlist,
+                created_at=now,
+                expires_at=now + days * _DAY,
+                rotate_by=now + min(rotate_days, days) * _DAY,
+            )
+        except ValidationError as exc:
+            raise ValueError(_short(exc)) from None
         await self._save(client)
         await self._index_add(client.client_id)
         return client, secret
@@ -123,6 +131,37 @@ class StoreMachineRegistry:
         now = time.time()
         await self._save(client.model_copy(update={"secret_hash": hash_secret(secret), "rotate_by": now + 60 * _DAY}))
         return secret
+
+    async def update_client(
+        self,
+        client_id: str,
+        *,
+        repo_allowlist: list[str] | None = None,
+        toolsets: list[Toolset] | None = None,
+        disabled: bool | None = None,
+    ) -> tuple[MachineClient, MachineClient] | None:
+        """Change a client in place. Returns (before, after), or None if the client is unknown.
+
+        The secret, expiry and service keys are untouched. The result is re-validated, so the same
+        rules apply as at creation (non-empty allowlist, one owner). Because every request re-reads
+        the registry, the change applies to tokens that were already issued.
+        """
+        before = await self.get(client_id)
+        if before is None:
+            return None
+        changes: dict[str, object] = {}
+        if repo_allowlist is not None:
+            changes["repo_allowlist"] = repo_allowlist
+        if toolsets is not None:
+            changes["toolsets"] = sorted(toolsets)
+        if disabled is not None:
+            changes["disabled"] = disabled
+        try:
+            after = MachineClient.model_validate({**before.model_dump(mode="json"), **changes})
+        except ValidationError as exc:
+            raise ValueError(_short(exc)) from None
+        await self._save(after)
+        return before, after
 
     async def revoke_client(self, client_id: str) -> bool:
         removed = await self._store.delete(client_id, collection=_CLIENTS)

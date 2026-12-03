@@ -48,12 +48,52 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("rotate", "revoke"):
         mc.add_parser(name).add_argument("client_id")
 
+    update = mc.add_parser("update", help="change a client's repos/toolsets/state in place (applies immediately)")
+    update.add_argument("client_id")
+    update.add_argument("--repo", action="append", help="REPLACE the whole allowlist; repeatable")
+    update.add_argument("--add-repo", action="append", default=[], help="owner/repo to add; repeatable")
+    update.add_argument("--remove-repo", action="append", default=[], help="owner/repo to remove; repeatable")
+    update.add_argument("--toolset", action="append", type=_toolset, help="REPLACE all toolsets; repeatable")
+    update.add_argument("--add-toolset", action="append", type=_toolset, default=[], help="repeatable")
+    update.add_argument("--remove-toolset", action="append", type=_toolset, default=[], help="repeatable")
+    state = update.add_mutually_exclusive_group()
+    state.add_argument("--disable", action="store_true", help="block the client without deleting it")
+    state.add_argument("--enable", action="store_true")
+
     sk = groups.add_parser("service-key").add_subparsers(dest="action", required=True)
     sk_create = sk.add_parser("create")
     sk_create.add_argument("--client-id", required=True)
     sk_create.add_argument("--days", type=int, default=MAX_LIFETIME_DAYS)
     sk.add_parser("revoke").add_argument("key_id")
     return parser
+
+
+def _dedupe(items: list[str]) -> list[str]:
+    return list(dict.fromkeys(i.lower() for i in items))
+
+
+def compute_update(client, args: argparse.Namespace) -> dict:  # noqa: ANN001
+    """Turn replace/add/remove flags into the new allowlist, toolsets and state. Raises ValueError on misuse."""
+    if args.repo and (args.add_repo or args.remove_repo):
+        raise ValueError("use --repo (replace) or --add-repo/--remove-repo, not both")
+    if args.toolset and (args.add_toolset or args.remove_toolset):
+        raise ValueError("use --toolset (replace) or --add-toolset/--remove-toolset, not both")
+
+    changes: dict = {}
+    if args.repo or args.add_repo or args.remove_repo:
+        repos = _dedupe(args.repo) if args.repo else _dedupe([*client.repo_allowlist, *args.add_repo])
+        removed = {r.lower() for r in args.remove_repo}
+        changes["repo_allowlist"] = [r for r in repos if r not in removed]
+    if args.toolset or args.add_toolset or args.remove_toolset:
+        base = list(args.toolset) if args.toolset else [*client.toolsets, *args.add_toolset]
+        changes["toolsets"] = [t for t in dict.fromkeys(base) if t not in set(args.remove_toolset)]
+    if args.disable:
+        changes["disabled"] = True
+    elif args.enable:
+        changes["disabled"] = False
+    if not changes:
+        raise ValueError("nothing to change: pass --repo/--add-repo/--remove-repo, --toolset/--add-toolset/--remove-toolset, --disable or --enable")
+    return changes
 
 
 def _fmt(ts: float) -> str:
@@ -80,6 +120,21 @@ async def run(args: argparse.Namespace, registry: StoreMachineRegistry, default_
             for c in await registry.list_clients():
                 state = "disabled" if c.disabled else ("expired" if not c.active() else "active")
                 print(f"{c.client_id}  {state:8}  owner={c.owner}  tenant={c.tenant_id}  expires={_fmt(c.expires_at)}  repos={','.join(c.repo_allowlist)}")
+        elif args.action == "update":
+            current = await registry.get(args.client_id)
+            if current is None:
+                print("unknown client", file=sys.stderr)
+                return 1
+            result = await registry.update_client(args.client_id, **compute_update(current, args))
+            assert result is not None
+            before, after = result
+            print(f"updated {after.client_id} (takes effect on its next request; tokens already issued follow the new scope)")
+            if before.repo_allowlist != after.repo_allowlist:
+                print(f"  repos:    {', '.join(before.repo_allowlist)}  ->  {', '.join(after.repo_allowlist)}")
+            if before.toolsets != after.toolsets:
+                print(f"  toolsets: {', '.join(t.value for t in before.toolsets)}  ->  {', '.join(t.value for t in after.toolsets)}")
+            if before.disabled != after.disabled:
+                print(f"  state:    {'disabled' if before.disabled else 'enabled'}  ->  {'disabled' if after.disabled else 'enabled'}")
         elif args.action == "rotate":
             secret = await registry.rotate_secret(args.client_id)
             if secret is None:
