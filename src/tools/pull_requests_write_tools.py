@@ -1,9 +1,13 @@
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
+
+from pydantic import Field
 
 from config import Toolset
-from github.validators import Body, Branch, Id, IdempotencyKey, Number, Owner, Repo, Title
+from fastmcp.exceptions import ToolError
+
+from github.validators import Body, Branch, Id, IdempotencyKey, Number, Owner, Repo, ReviewComment, Title
 from tools.base import WRITE, ToolDeps
 
 TOOLSET = Toolset.PULL_REQUESTS_WRITE
@@ -57,18 +61,25 @@ def register(d: ToolDeps) -> None:
 
     @mcp.tool(
         name="create_pull_request_review",
-        description="Submit a review: COMMENT, APPROVE or REQUEST_CHANGES.",
+        description=(
+            "Submit a review: COMMENT, APPROVE or REQUEST_CHANGES. A body is required for COMMENT and REQUEST_CHANGES. "
+            "Optional inline comments (path, body, line) attach to lines of the diff."
+        ),
         annotations=WRITE,
     )
     async def create_pull_request_review(
         owner: Owner, repo: Repo, number: Number, event: Literal["COMMENT", "APPROVE", "REQUEST_CHANGES"],
         idempotency_key: IdempotencyKey, body: Body | None = None,
+        comments: Annotated[list[ReviewComment], Field(max_length=50)] | None = None,
     ) -> dict[str, Any]:
+        if event in ("COMMENT", "REQUEST_CHANGES") and not body:
+            raise ToolError(f"A body is required when the review event is {event}.")
+        inline = [c.model_dump(exclude_none=True) for c in comments or []]
         return await rt.run(
             TOOLSET, "create_pull_request_review",
-            lambda t: svc.create_pull_request_review(t, owner, repo, number, event, body),
+            lambda t: svc.create_pull_request_review(t, owner, repo, number, event, body, inline),
             repo=f"{owner}/{repo}", idempotency_key=idempotency_key,
-            arguments={"owner": owner, "repo": repo, "number": number, "event": event, "body": body},
+            arguments={"owner": owner, "repo": repo, "number": number, "event": event, "body": body, "comments": inline},
         )
 
     @mcp.tool(

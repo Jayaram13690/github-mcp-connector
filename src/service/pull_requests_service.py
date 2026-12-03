@@ -45,8 +45,22 @@ class PullRequestsService(BaseService):
         )
         return self._page(data, dto.REVIEW, page, self._size(per_page))
 
+    async def list_review_comments(
+        self, token: str, owner: str, repo: str, number: int, page: int, per_page: int | None
+    ) -> dict[str, Any]:
+        """Inline review comments on the diff (not the PR conversation, and not review summaries)."""
+        data = await self._api.get_json(
+            token, f"/repos/{owner}/{repo}/pulls/{number}/comments", self._params(page, per_page)
+        )
+        items = []
+        for c in data:
+            row = dto.project(c, dto.REVIEW_COMMENT)
+            row["body"] = dto.untrusted_text(c.get("body"), self._settings.max_response_chars // 10)
+            items.append(row)
+        return {"items": items, "page": page, "has_more": len(items) >= self._size(per_page)}
+
     async def search_pull_requests(self, token: str, query: str, page: int, per_page: int | None) -> dict[str, Any]:
-        data = await self._api.get_json(token, "/search/issues", self._params(page, per_page, q=f"{query} is:pr"))
+        data = await self._api.get_json(token, "/search/issues", self._params(page, per_page, q=f"{query} is:pull-request"))
         out = self._page(data.get("items", []), dto.ISSUE, page, self._size(per_page))
         out["total_count"] = data.get("total_count")
         return out

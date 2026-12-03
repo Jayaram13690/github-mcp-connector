@@ -10,6 +10,7 @@ from tests.conftest import CANARY_TOKEN, FakeGitHub, FakeTokenSource, make_setti
 ALL_ON = dict(
     enable_repos_write=True, enable_issues_write=True, enable_pull_requests_write=True,
     enable_actions_write=True, enable_repos_destructive=True, enable_pull_requests_destructive=True,
+    enable_unverified_tools=True,  # fork_repository and create_repository are unregistered without it
 )
 
 
@@ -329,3 +330,62 @@ async def test_issue_and_pr_numbers_stay_bounded():
     async with Client(server()) as c:
         with pytest.raises(ToolError):
             await c.call_tool("get_issue", {"owner": "o", "repo": "r", "number": 10**12})
+
+
+# ------------------------------------------------------- unverified tools flag
+UNVERIFIED = {"fork_repository", "create_repository"}
+ALL_ON_VERIFIED_ONLY = {k: v for k, v in ALL_ON.items() if k != "enable_unverified_tools"}
+
+
+async def test_unverified_tools_are_not_registered_even_when_their_toolsets_are_on():
+    n = await names(server(**ALL_ON_VERIFIED_ONLY))
+    assert not UNVERIFIED & n
+    assert {"create_branch", "delete_file", "merge_pull_request"} <= n  # their siblings in the same toolsets remain
+
+
+async def test_unverified_tools_appear_only_with_the_explicit_flag():
+    assert UNVERIFIED <= await names(server(**ALL_ON))
+
+
+async def test_unverified_tool_cannot_be_called_when_off():
+    async with Client(server(**ALL_ON_VERIFIED_ONLY)) as c:
+        with pytest.raises(ToolError):
+            await c.call_tool("create_repository", {"name": "x", "idempotency_key": KEY})
+
+
+def test_unverified_flag_defaults_off():
+    assert make_settings().enable_unverified_tools is False
+
+
+# ------------------------------------------------- review body rule and inline comments
+REVIEW = {"owner": "o", "repo": "r", "number": 3, "idempotency_key": KEY}
+
+
+@pytest.mark.parametrize("event", ["COMMENT", "REQUEST_CHANGES"])
+async def test_review_requires_body_for_comment_and_request_changes(event):
+    api = FakeGitHub()
+    async with Client(server(api=api, **ALL_ON)) as c:
+        with pytest.raises(ToolError, match="body is required"):
+            await c.call_tool("create_pull_request_review", {**REVIEW, "event": event})
+    assert api.writes == []
+
+
+async def test_review_approve_needs_no_body_and_sends_inline_comments():
+    api = FakeGitHub({"POST /repos/o/r/pulls/3/reviews": {"id": 9, "state": "APPROVED"}})
+    comments = [{"path": "a.py", "body": "nit", "line": 4, "side": "RIGHT"}]
+    async with Client(server(api=api, **ALL_ON)) as c:
+        await c.call_tool("create_pull_request_review", {**REVIEW, "event": "APPROVE", "comments": comments})
+    sent = api.writes[0][3]
+    assert sent == {"event": "APPROVE", "comments": comments}
+
+
+async def test_review_inline_comment_validation():
+    api = FakeGitHub()
+    bad = [{"path": "a.py", "body": "x", "line": 3, "start_line": 5}]
+    async with Client(server(api=api, **ALL_ON)) as c:
+        with pytest.raises(ToolError):
+            await c.call_tool("create_pull_request_review", {**REVIEW, "event": "APPROVE", "comments": bad})
+        with pytest.raises(ToolError):
+            await c.call_tool("create_pull_request_review", {
+                **REVIEW, "event": "APPROVE", "comments": [{"path": "../x", "body": "x", "line": 1}]})
+    assert api.writes == []

@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator, Field
+from typing import Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 _NAME = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
 _REF = re.compile(r"^[A-Za-z0-9_./@{}+-]{1,255}$")
@@ -63,3 +65,25 @@ LabelColor = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{6}$", description="Hex 
 Sha = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{7,64}$")]
 WorkflowId = Annotated[str, AfterValidator(_name), Field(description="Workflow file name (ci.yml) or numeric id")]
 FileContent = Annotated[str, Field(max_length=10_000_000, description="UTF-8 file content")]
+
+
+class ReviewComment(BaseModel):
+    """One inline comment on a pull request review (GitHub: ``comments[]``): a file path, a body and a line."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=1024, description="File path in the pull request")
+    body: str = Field(min_length=1, max_length=65_536)
+    line: int = Field(ge=1, le=1_000_000, description="Line of the file the comment is about")
+    side: Literal["LEFT", "RIGHT"] | None = Field(default=None, description="RIGHT = new code (default), LEFT = removed code")
+    start_line: int | None = Field(default=None, ge=1, le=1_000_000, description="First line of a multi-line comment")
+    start_side: Literal["LEFT", "RIGHT"] | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "ReviewComment":
+        _path(self.path)
+        if self.start_line is not None and self.start_line >= self.line:
+            raise ValueError("start_line must be before line")
+        if self.start_side is not None and self.start_line is None:
+            raise ValueError("start_side needs start_line")
+        return self

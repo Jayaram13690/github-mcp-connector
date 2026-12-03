@@ -30,11 +30,14 @@ class PullRequestsWriteService(BaseService):
         return {"status": "update_scheduled", "message": str(data.get("message", ""))[:200]}
 
     async def create_pull_request_review(
-        self, token: str, owner: str, repo: str, number: int, event: str, body: str | None
+        self, token: str, owner: str, repo: str, number: int, event: str, body: str | None,
+        comments: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {"event": event}
         if body:
             payload["body"] = body
+        if comments:
+            payload["comments"] = comments
         data = await self._api.send_json(token, "POST", f"/repos/{owner}/{repo}/pulls/{number}/reviews", payload)
         return dto.project(data, dto.REVIEW)
 
