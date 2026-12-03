@@ -33,6 +33,8 @@ Endpoints: `/mcp` (auth required), `/health` (liveness, public), `/readyz` (Redi
 `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server`,
 `/authorize`, `/token`. Test: `uv run python -m pytest`.
 
+**Operating guide:** `docs/RUNBOOK.md` has every command, the GitHub App create/install steps, the Cloudflare tunnel setup for human and machine identity, operations and troubleshooting.
+
 ## Machine identity (unattended agents)
 
 ```
