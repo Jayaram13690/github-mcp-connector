@@ -77,7 +77,7 @@ On the App's settings page:
 1. **Client ID**: shown near the top (looks like `Iv23li...`). → `GITHUB_APP_CLIENT_ID`
 2. **Client secrets → Generate a new client secret**. It is shown **once**. → `GITHUB_APP_CLIENT_SECRET`
 3. **App ID**: the numeric ID in the "About" box. → `GITHUB_APP_ID` (only needed for machine identity)
-4. **Private keys → Generate a private key**. A `.pem` file downloads. → `GITHUB_APP_PRIVATE_KEY`
+4. **Private keys → Generate a private key**. A `.pem` file downloads. → `GITHUB_APP_PRIVATE_KEY_FILE` (path to the file)
    (only needed for machine identity). Store it in a vault; never commit it.
 
 ## 4. Install the App
@@ -104,10 +104,18 @@ The **installation id** (needed to register machine clients) is the number at th
 | `ALLOWED_ORIGINS` | JSON list, e.g. `["https://claude.ai"]` | no |
 
 Optional / later: `REDIS_URL` (required in production), `MCP_OAUTH_CLIENTS`, the `ENABLE_*` flags, and the machine
-identity block (`ENABLE_MACHINE_AUTH`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `MACHINE_STORE_DIR`).
+identity block (`ENABLE_MACHINE_AUTH`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_FILE`, `MACHINE_STORE_DIR`).
 
-The private key goes on **one line, in double quotes, with literal `\n` between lines**:
-`GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\nMIIE...\n-----END RSA PRIVATE KEY-----"`
+**Private key: use a file, not the environment.** Save the `.pem` **outside the project folder** (for example
+`C:\secrets\acme-app.pem`, or a mounted secret in production) and point to it:
+`GITHUB_APP_PRIVATE_KEY_FILE=C:\secrets\acme-app.pem`. The file is read and validated at startup. A missing,
+empty, non-RSA or (on Linux/macOS) group/world-readable file stops the server. Setting both the file and
+`GITHUB_APP_PRIVATE_KEY` is an error. `*.pem`, `*.key` and `secrets/` are git-ignored as a safety net, and PEM
+blocks are redacted from logs.
+
+**One master key instead of two.** `python -m cli.genkey` prints an `APP_MASTER_KEY`. If you set it and omit
+`JWT_SIGNING_KEY` and `STORAGE_FERNET_KEY`, both are derived from it with HKDF (explicit values always win).
+`python -m cli.genkey --explicit` prints the two separate keys instead.
 
 The server refuses to start (and says which field) if a value is missing, blank, a placeholder, or weak.
 Changing `JWT_SIGNING_KEY` or `STORAGE_FERNET_KEY` signs everyone out.
@@ -144,7 +152,7 @@ First tool call to try: `get_me`, then `list_issues` on the test repo.
 
 ## 8. Unattended agents (optional, machine identity)
 
-Set `ENABLE_MACHINE_AUTH=true`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, and `MACHINE_STORE_DIR=.machine-store`
+Set `ENABLE_MACHINE_AUTH=true`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_FILE`, and `MACHINE_STORE_DIR=.machine-store`
 (or `REDIS_URL`), then:
 
 ```

@@ -38,6 +38,9 @@ Endpoints: `/mcp` (auth required), `/health` (liveness, public), `/readyz` (Redi
 ```
 python -m cli.admin machine-client create --owner platform-team --installation-id 123456 \n    --repo myorg/api --repo myorg/web [--toolset issues --toolset issues_write ...] [--days 90]
 python -m cli.admin machine-client list | rotate <id> | revoke <id>
+python -m cli.admin machine-client update <id> [--add-repo o/r] [--remove-repo o/r] [--repo o/r ...]
+                                               [--add-toolset t] [--remove-toolset t] [--toolset t ...]
+                                               [--disable | --enable]
 python -m cli.admin service-key create --client-id <id> | revoke <key_id>
 ```
 
@@ -52,7 +55,7 @@ python -m cli.admin service-key create --client-id <id> | revoke <key_id>
   allowlist of repos in one installation, and can never use destructive tools. GitHub calls use an installation
   token minted per client scope (least-privilege permissions derived from the toolsets). Revoking or editing a
   client takes effect on the next request: authorization is re-read from the registry, not trusted from the token.
-- Needs `ENABLE_MACHINE_AUTH=true`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, and `REDIS_URL` (or
+- Needs `ENABLE_MACHINE_AUTH=true`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_FILE`, and `REDIS_URL` (or
   `MACHINE_STORE_DIR` for development).
 
 ## Write tools (all flags off by default)
