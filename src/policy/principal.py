@@ -21,6 +21,7 @@ class Principal:
     toolsets: frozenset[Toolset] | None = None  # None = every enabled toolset (users)
     repo_allowlist: frozenset[str] = field(default_factory=frozenset)  # empty = no restriction
     installation_id: int | None = None  # machine principals: the GitHub App installation
+    login: str | None = None  # users: GitHub login, for display only (never used for authorization)
 
     @property
     def actor(self) -> str:

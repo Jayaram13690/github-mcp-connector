@@ -15,7 +15,7 @@ from auth import AuthenticationError, TokenSource
 from config import TOOLSET_RISK, Risk, Toolset
 from github.errors import GitHubError
 from observability import args_hash, record_tool_call
-from policy import PolicyDenied, PolicyEngine
+from policy import PolicyDenied, PolicyEngine, Principal, PrincipalType
 from policy.approvals import ApprovalService
 from service import Services
 from service.idempotency import IdempotencyConflict, IdempotencyStore
@@ -42,8 +42,11 @@ class ToolRuntime:
         self._idempotency = idempotency
         self._approvals = approvals
 
-    def visible(self, toolset: Toolset) -> Callable[[Any], bool]:
+    def visible(self, toolset: Toolset, user_only: bool = False) -> Callable[[Any], bool]:
         """Per-principal visibility: a tool the caller's policy denies is hidden and uncallable.
+
+        ``user_only`` tools (they call user-scoped GitHub endpoints that installation tokens
+        cannot reach) are also hidden from machine principals.
 
         Unauthenticated callers pass here so that invocation reports the real error;
         over HTTP they are already rejected by the auth layer.
@@ -55,9 +58,30 @@ class ToolRuntime:
                 principal = self._tokens.principal()
             except AuthenticationError:
                 return True
+            if user_only and principal.type is PrincipalType.MACHINE:
+                return False
             return self._policy.decide(principal, toolset, risk).allowed
 
         return check
+
+    async def run_local(
+        self, toolset: Toolset, tool: str, build: Callable[[Principal], dict[str, Any]]
+    ) -> dict[str, Any]:
+        """For tools that only describe the verified caller: policy and audit apply,
+        but no GitHub call is made and no installation token is minted."""
+        try:
+            principal = self._tokens.principal()
+        except AuthenticationError as exc:
+            raise ToolError("Authentication required.") from exc
+        decision = self._policy.decide(principal, toolset, Risk.READ)
+        outcome = "ok" if decision.allowed else "denied"
+        record_tool_call(
+            actor=principal.actor, tenant=principal.tenant_id, toolset=toolset.value, tool=tool,
+            risk=Risk.READ.value, outcome=outcome, args_digest=args_hash({}),
+        )
+        if not decision.allowed:
+            raise ToolError(f"Not permitted: {decision.reason}.")
+        return build(principal)
 
     async def run(
         self,
@@ -71,6 +95,7 @@ class ToolRuntime:
         approval_id: str | None = None,
         preview: str | None = None,
         precheck: Callable[[str], Awaitable[Any]] | None = None,
+        user_only: bool = False,
     ) -> dict[str, Any]:
         risk = TOOLSET_RISK[toolset]
         arguments = arguments or {}
@@ -90,6 +115,10 @@ class ToolRuntime:
                 outcome=outcome,
                 args_digest=digest,
             )
+
+        if user_only and principal.type is PrincipalType.MACHINE:  # defense in depth behind visibility
+            audit("denied:user_only")
+            raise ToolError("Not permitted: this tool needs a signed-in user, not a machine client.")
 
         decision = self._policy.decide(principal, toolset, risk, repo)
         if not decision.allowed:
@@ -184,12 +213,13 @@ class ToolRuntime:
 class ScopedMCP:
     """Registers tools with the toolset's per-principal visibility check attached."""
 
-    def __init__(self, mcp: FastMCP, check: Callable[[Any], bool]) -> None:
+    def __init__(self, mcp: FastMCP, runtime: ToolRuntime, toolset: Toolset) -> None:
         self._mcp = mcp
-        self._check = check
+        self._runtime = runtime
+        self._toolset = toolset
 
-    def tool(self, *args: Any, **kwargs: Any) -> Any:
-        return self._mcp.tool(*args, auth=self._check, **kwargs)
+    def tool(self, *args: Any, user_only: bool = False, **kwargs: Any) -> Any:
+        return self._mcp.tool(*args, auth=self._runtime.visible(self._toolset, user_only), **kwargs)
 
 
 @dataclass(frozen=True, slots=True)

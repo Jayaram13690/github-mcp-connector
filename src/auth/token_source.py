@@ -46,7 +46,8 @@ def principal_from_access_token(access: AccessToken, tenant_id: str) -> Principa
             installation_id=int(claims["installation_id"]),
         )
     subject = str(claims.get("sub") or claims.get("login") or "unknown")
-    return Principal(PrincipalType.USER, tenant_id, subject)
+    login = claims.get("login")
+    return Principal(PrincipalType.USER, tenant_id, subject, login=str(login) if login else None)
 
 
 class FastMCPTokenSource:
