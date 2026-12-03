@@ -9,8 +9,6 @@ editing a client takes effect immediately.
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import secrets
 import time
 from typing import Any
@@ -19,13 +17,15 @@ import jwt
 from fastmcp.server.auth import AccessToken, TokenVerifier
 
 from auth.machine_clients import MachineClient, MachineRegistry
+from config.secrets import derive_key as _hkdf_derive
 
 PRINCIPAL_CLAIM = "ghmcp_principal"  # set only by the verifiers in this module
 MACHINE = "machine"
 
 
 def derive_key(signing_key: str, label: str) -> bytes:
-    return hmac.new(signing_key.encode(), f"ghmcp:{label}".encode(), hashlib.sha256).digest()
+    """HKDF subkey: a user-token key and a machine-token key can never be the same value."""
+    return _hkdf_derive(signing_key, label)
 
 
 def machine_claims(client: MachineClient) -> dict[str, Any]:

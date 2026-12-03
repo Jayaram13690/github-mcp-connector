@@ -26,6 +26,7 @@ from auth import (
     build_auth_provider,
     seed_preregistered_clients,
 )
+from auth.app_jwt import PemAppJwtSigner
 from auth.provider import NoDcrGitHubProvider
 from auth.storage import build_client_storage, build_machine_store
 from config import Settings, load_settings
@@ -74,7 +75,9 @@ def create_server(
             )
             if installation_tokens is None and settings.github_app_private_key is not None:
                 installation_tokens = GitHubAppInstallationTokens(
-                    settings.github_app_id or "", settings.github_app_private_key.get_secret_value(), github_api
+                    settings.github_app_id or "",
+                    PemAppJwtSigner(settings.github_app_private_key.get_secret_value()),
+                    github_api,
                 )
 
     @asynccontextmanager

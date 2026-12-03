@@ -12,8 +12,7 @@ import time
 from datetime import datetime
 from typing import Protocol
 
-import jwt
-
+from auth.app_jwt import AppJwtSigner
 from auth.permissions import permissions_for
 from github import GitHubApi
 from github.errors import GitHubError
@@ -27,9 +26,9 @@ class InstallationTokens(Protocol):
 
 
 class GitHubAppInstallationTokens:
-    def __init__(self, app_id: str, private_key_pem: str, api: GitHubApi, clock=time.time) -> None:
+    def __init__(self, app_id: str, signer: AppJwtSigner, api: GitHubApi, clock=time.time) -> None:
         self._app_id = app_id
-        self._key = private_key_pem
+        self._signer = signer
         self._api = api
         self._clock = clock
         self._cache: dict[tuple, tuple[str, float]] = {}
@@ -38,7 +37,7 @@ class GitHubAppInstallationTokens:
     def _app_jwt(self) -> str:
         now = int(self._clock())
         # GitHub: iat in the past for clock drift, exp at most 10 minutes ahead.
-        return jwt.encode({"iat": now - 60, "exp": now + 540, "iss": self._app_id}, self._key, algorithm="RS256")
+        return self._signer.sign({"iat": now - 60, "exp": now + 540, "iss": self._app_id})
 
     async def token_for(self, principal: Principal) -> str:
         if principal.installation_id is None or not principal.repo_allowlist or principal.toolsets is None:

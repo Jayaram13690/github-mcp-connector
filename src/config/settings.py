@@ -8,6 +8,14 @@ from cryptography.fernet import Fernet
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from config.secrets import (
+    MIN_MASTER_KEY_CHARS,
+    derived_fernet_key,
+    derived_jwt_signing_key,
+    normalize_pem,
+    parse_rsa_private_key,
+    read_private_key_file,
+)
 from config.toolsets import Toolset
 
 _MIN_SECRET_LEN = 32
@@ -78,7 +86,13 @@ class Settings(BaseSettings):
     # Machine identity (Phase 4)
     enable_machine_auth: bool = False
     github_app_id: str | None = None
+    # Provide the App private key ONE way: a file path (preferred: mount it from a secrets manager)
+    # or the PEM itself in the environment. Setting both is an error.
+    github_app_private_key_file: str | None = None
     github_app_private_key: SecretStr | None = None
+    # Optional single master secret. When set, JWT_SIGNING_KEY and STORAGE_FERNET_KEY are derived
+    # from it with HKDF unless given explicitly. Explicit values always win.
+    app_master_key: SecretStr | None = None
     machine_store_dir: str | None = None  # file store for the machine registry when no Redis
     machine_token_ttl_seconds: int = Field(default=900, ge=60, le=3600)
 
@@ -97,7 +111,37 @@ class Settings(BaseSettings):
             raise ValueError("protected branch patterns must not be blank")
         return [p.strip() for p in patterns]
 
-    @field_validator("redis_url", "github_app_private_key", "github_app_id", "machine_store_dir", mode="before")
+    @model_validator(mode="before")
+    @classmethod
+    def _derive_keys_from_master(cls, data: object) -> object:
+        """Fill JWT_SIGNING_KEY / STORAGE_FERNET_KEY from APP_MASTER_KEY when they are not set."""
+        if not isinstance(data, dict):
+            return data
+        master = data.get("app_master_key") or data.get("APP_MASTER_KEY")
+        if isinstance(master, SecretStr):
+            master = master.get_secret_value()
+        if not isinstance(master, str) or not master.strip():
+            return data
+        if len(master) < MIN_MASTER_KEY_CHARS or master.lower().startswith(_PLACEHOLDER_PREFIXES):
+            raise ValueError(
+                f"APP_MASTER_KEY must be a real random value of at least {MIN_MASTER_KEY_CHARS} characters"
+            )
+        derived = dict(data)
+        if not (data.get("jwt_signing_key") or data.get("JWT_SIGNING_KEY")):
+            derived["jwt_signing_key"] = derived_jwt_signing_key(master)
+        if not (data.get("storage_fernet_key") or data.get("STORAGE_FERNET_KEY")):
+            derived["storage_fernet_key"] = derived_fernet_key(master)
+        return derived
+
+    @field_validator(
+        "redis_url",
+        "github_app_private_key",
+        "github_app_private_key_file",
+        "github_app_id",
+        "machine_store_dir",
+        "app_master_key",
+        mode="before",
+    )
     @classmethod
     def _empty_redis_is_none(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
@@ -117,14 +161,11 @@ class Settings(BaseSettings):
     def _normalize_private_key(cls, value: SecretStr | None) -> SecretStr | None:
         if value is None:
             return None
-        # Env files carry the PEM on one line with literal "\n" sequences.
-        pem = value.get_secret_value().replace("\\n", "\n")
+        pem = normalize_pem(value.get_secret_value())  # env files hold the PEM on one line with literal "\n"
         try:
-            from cryptography.hazmat.primitives.serialization import load_pem_private_key
-
-            load_pem_private_key(pem.encode(), password=None)
-        except (ValueError, TypeError) as exc:
-            raise ValueError("GITHUB_APP_PRIVATE_KEY is not a valid unencrypted PEM private key") from exc
+            parse_rsa_private_key(pem)
+        except ValueError as exc:
+            raise ValueError(f"GITHUB_APP_PRIVATE_KEY is {exc}") from None
         return SecretStr(pem)
 
     @field_validator("public_base_url")
@@ -156,6 +197,19 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
+    def _load_private_key_file(self) -> Settings:
+        if self.github_app_private_key_file is None:
+            return self
+        if self.github_app_private_key is not None:
+            raise ValueError("set GITHUB_APP_PRIVATE_KEY_FILE or GITHUB_APP_PRIVATE_KEY, not both")
+        try:
+            pem = read_private_key_file(self.github_app_private_key_file)
+        except (ValueError, OSError) as exc:
+            raise ValueError(str(exc)) from None
+        self.github_app_private_key = SecretStr(pem)
+        return self
+
+    @model_validator(mode="after")
     def _production_guards(self) -> Settings:
         if self.environment.lower() == "production":
             if urlparse(self.public_base_url).scheme != "https":
@@ -164,7 +218,10 @@ class Settings(BaseSettings):
                 raise ValueError("REDIS_URL is required in production (shared auth state)")
         if self.enable_machine_auth:
             if not self.github_app_id or self.github_app_private_key is None:
-                raise ValueError("ENABLE_MACHINE_AUTH requires GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY")
+                raise ValueError(
+                    "ENABLE_MACHINE_AUTH requires GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_FILE "
+                    "(or GITHUB_APP_PRIVATE_KEY)"
+                )
             if self.redis_url is None and not self.machine_store_dir:
                 raise ValueError("ENABLE_MACHINE_AUTH requires REDIS_URL (or MACHINE_STORE_DIR for development)")
             if self.is_production and self.redis_url is None:
