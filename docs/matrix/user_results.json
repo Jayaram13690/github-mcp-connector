@@ -1,0 +1,1146 @@
+{
+  "meta": {
+    "kind": "user",
+    "generated_at": "2026-12-03T13:57:12Z",
+    "tool_calls": 58,
+    "note": "Built from the server log: audit lines paired with GitHub call lines by request id."
+  },
+  "results": [
+    {
+      "tool": "whoami",
+      "toolset": "context",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": null,
+      "required_permission": null,
+      "our_permissions": "metadata=read",
+      "detail": "",
+      "requests": [],
+      "ts": "2026-12-03T13:25:24.605+00:00"
+    },
+    {
+      "tool": "get_teams",
+      "toolset": "context",
+      "risk": "R",
+      "outcome": "not_found",
+      "audit_outcome": "error:404",
+      "http_status": 404,
+      "required_permission": "members=read",
+      "our_permissions": "metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/orgs/Jayaram13690/teams",
+          "status": 404,
+          "accepted_permissions": "members=read"
+        }
+      ],
+      "ts": "2026-12-03T13:25:25.041+00:00"
+    },
+    {
+      "tool": "get_me",
+      "toolset": "context",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "allows_permissionless_access=true",
+      "our_permissions": "metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/user",
+          "status": 200,
+          "accepted_permissions": "allows_permissionless_access=true"
+        }
+      ],
+      "ts": "2026-12-03T13:25:25.105+00:00"
+    },
+    {
+      "tool": "search_code",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": null,
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/search/code",
+          "status": 200,
+          "accepted_permissions": null
+        }
+      ],
+      "ts": "2026-12-03T13:25:31.039+00:00"
+    },
+    {
+      "tool": "list_workflow_runs",
+      "toolset": "actions",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "actions=read",
+      "our_permissions": "actions=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/actions/runs",
+          "status": 200,
+          "accepted_permissions": "actions=read"
+        }
+      ],
+      "ts": "2026-12-03T13:25:31.076+00:00"
+    },
+    {
+      "tool": "search_code",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": null,
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/search/code",
+          "status": 200,
+          "accepted_permissions": null
+        }
+      ],
+      "ts": "2026-12-03T13:25:31.083+00:00"
+    },
+    {
+      "tool": "get_workflow_run",
+      "toolset": "actions",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "actions=read",
+      "our_permissions": "actions=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/actions/runs/47103801157",
+          "status": 200,
+          "accepted_permissions": "actions=read"
+        }
+      ],
+      "ts": "2026-12-03T13:25:37.426+00:00"
+    },
+    {
+      "tool": "get_latest_release",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "not_found",
+      "audit_outcome": "error:404",
+      "http_status": 404,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/releases/latest",
+          "status": 404,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:25:37.434+00:00"
+    },
+    {
+      "tool": "list_tags",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "metadata=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/tags",
+          "status": 200,
+          "accepted_permissions": "metadata=read"
+        }
+      ],
+      "ts": "2026-12-03T13:25:37.599+00:00"
+    },
+    {
+      "tool": "list_workflow_jobs",
+      "toolset": "actions",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "actions=read",
+      "our_permissions": "actions=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/actions/runs/47103801157/jobs",
+          "status": 200,
+          "accepted_permissions": "actions=read"
+        }
+      ],
+      "ts": "2026-12-03T13:25:37.607+00:00"
+    },
+    {
+      "tool": "list_releases",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/releases",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:25:37.640+00:00"
+    },
+    {
+      "tool": "search_issues",
+      "toolset": "issues",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "allows_permissionless_access=true",
+      "our_permissions": "issues=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/search/issues",
+          "status": 200,
+          "accepted_permissions": "allows_permissionless_access=true"
+        }
+      ],
+      "ts": "2026-12-03T13:25:37.703+00:00"
+    },
+    {
+      "tool": "get_pull_request_files",
+      "toolset": "pull_requests",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "pull_requests=read",
+      "our_permissions": "metadata=read, pull_requests=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls/3/files",
+          "status": 200,
+          "accepted_permissions": "pull_requests=read"
+        }
+      ],
+      "ts": "2026-12-03T13:25:37.762+00:00"
+    },
+    {
+      "tool": "get_pull_request_reviews",
+      "toolset": "pull_requests",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "pull_requests=read",
+      "our_permissions": "metadata=read, pull_requests=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls/3/reviews",
+          "status": 200,
+          "accepted_permissions": "pull_requests=read"
+        }
+      ],
+      "ts": "2026-12-03T13:25:37.766+00:00"
+    },
+    {
+      "tool": "search_pull_requests",
+      "toolset": "pull_requests",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "allows_permissionless_access=true",
+      "our_permissions": "metadata=read, pull_requests=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/search/issues",
+          "status": 200,
+          "accepted_permissions": "allows_permissionless_access=true"
+        }
+      ],
+      "ts": "2026-12-03T13:25:38.143+00:00"
+    },
+    {
+      "tool": "get_job_logs",
+      "toolset": "actions",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 302,
+      "required_permission": null,
+      "our_permissions": "actions=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/actions/jobs/144244132494/logs",
+          "status": 302,
+          "accepted_permissions": null
+        }
+      ],
+      "ts": "2026-12-03T13:25:47.280+00:00"
+    },
+    {
+      "tool": "label_write",
+      "toolset": "issues_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "issues=write; pull_requests=write",
+      "our_permissions": "issues=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/labels",
+          "status": 201,
+          "accepted_permissions": "issues=write; pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:25:48.137+00:00"
+    },
+    {
+      "tool": "add_issue_comment",
+      "toolset": "issues_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "issues=write; pull_requests=write",
+      "our_permissions": "issues=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/issues/4/comments",
+          "status": 201,
+          "accepted_permissions": "issues=write; pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:25:49.155+00:00"
+    },
+    {
+      "tool": "label_write",
+      "toolset": "issues_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "issues=write; pull_requests=write",
+      "our_permissions": "issues=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "/repos/Jayaram13690/mcp-sandbox/labels/probe-user",
+          "status": 200,
+          "accepted_permissions": "issues=write; pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:25:57.868+00:00"
+    },
+    {
+      "tool": "update_issue_comment",
+      "toolset": "issues_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "issues=write; pull_requests=write",
+      "our_permissions": "issues=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "/repos/Jayaram13690/mcp-sandbox/issues/comments/7379801624",
+          "status": 200,
+          "accepted_permissions": "issues=write; pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:25:58.910+00:00"
+    },
+    {
+      "tool": "update_pull_request",
+      "toolset": "pull_requests_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "pull_requests=write",
+      "our_permissions": "contents=read, pull_requests=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls/3",
+          "status": 200,
+          "accepted_permissions": "pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:25:59.812+00:00"
+    },
+    {
+      "tool": "update_pull_request_branch",
+      "toolset": "pull_requests_write",
+      "risk": "W",
+      "outcome": "precondition",
+      "audit_outcome": "error:422",
+      "http_status": 422,
+      "required_permission": "pull_requests=write",
+      "our_permissions": "contents=read, pull_requests=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls/3/update-branch",
+          "status": 422,
+          "accepted_permissions": "pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:26:00.612+00:00"
+    },
+    {
+      "tool": "create_pull_request_review",
+      "toolset": "pull_requests_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "pull_requests=write",
+      "our_permissions": "contents=read, pull_requests=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls/3/reviews",
+          "status": 200,
+          "accepted_permissions": "pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:26:01.583+00:00"
+    },
+    {
+      "tool": "run_workflow",
+      "toolset": "actions_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 204,
+      "required_permission": "actions=write",
+      "our_permissions": "actions=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/actions/workflows/sandbox-ci.yaml/dispatches",
+          "status": 204,
+          "accepted_permissions": "actions=write"
+        }
+      ],
+      "ts": "2026-12-03T13:26:08.398+00:00"
+    },
+    {
+      "tool": "list_workflow_runs",
+      "toolset": "actions",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "actions=read",
+      "our_permissions": "actions=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/actions/runs",
+          "status": 200,
+          "accepted_permissions": "actions=read"
+        }
+      ],
+      "ts": "2026-12-03T13:26:11.624+00:00"
+    },
+    {
+      "tool": "cancel_workflow_run",
+      "toolset": "actions_write",
+      "risk": "W",
+      "outcome": "precondition",
+      "audit_outcome": "error:409",
+      "http_status": 409,
+      "required_permission": "actions=write",
+      "our_permissions": "actions=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/actions/runs/47115657565/cancel",
+          "status": 409,
+          "accepted_permissions": "actions=write"
+        }
+      ],
+      "ts": "2026-12-03T13:26:20.078+00:00"
+    },
+    {
+      "tool": "rerun_workflow_run",
+      "toolset": "actions_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "actions=write",
+      "our_permissions": "actions=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/actions/runs/47103755904/rerun",
+          "status": 201,
+          "accepted_permissions": "actions=write"
+        }
+      ],
+      "ts": "2026-12-03T13:26:21.108+00:00"
+    },
+    {
+      "tool": "get_file_contents",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/contents/README.md",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.141+00:00"
+    },
+    {
+      "tool": "list_branches",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/branches",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.269+00:00"
+    },
+    {
+      "tool": "get_issue",
+      "toolset": "issues",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "issues=read",
+      "our_permissions": "issues=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/issues/4",
+          "status": 200,
+          "accepted_permissions": "issues=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.344+00:00"
+    },
+    {
+      "tool": "get_pull_request",
+      "toolset": "pull_requests",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "pull_requests=read; contents=read",
+      "our_permissions": "metadata=read, pull_requests=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls/3",
+          "status": 200,
+          "accepted_permissions": "pull_requests=read; contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.381+00:00"
+    },
+    {
+      "tool": "list_commits",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/commits",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.389+00:00"
+    },
+    {
+      "tool": "get_issue_comments",
+      "toolset": "issues",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "issues=read; pull_requests=read",
+      "our_permissions": "issues=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/issues/4/comments",
+          "status": 200,
+          "accepted_permissions": "issues=read; pull_requests=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.398+00:00"
+    },
+    {
+      "tool": "search_repositories",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "allows_permissionless_access=true",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/search/repositories",
+          "status": 200,
+          "accepted_permissions": "allows_permissionless_access=true"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.406+00:00"
+    },
+    {
+      "tool": "list_pull_requests",
+      "toolset": "pull_requests",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "pull_requests=read",
+      "our_permissions": "metadata=read, pull_requests=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls",
+          "status": 200,
+          "accepted_permissions": "pull_requests=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.417+00:00"
+    },
+    {
+      "tool": "list_issues",
+      "toolset": "issues",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "issues=read",
+      "our_permissions": "issues=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/issues",
+          "status": 200,
+          "accepted_permissions": "issues=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.478+00:00"
+    },
+    {
+      "tool": "get_repository_tree",
+      "toolset": "git",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/git/trees/HEAD",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:18.625+00:00"
+    },
+    {
+      "tool": "add_reply_to_pull_request_comment",
+      "toolset": "pull_requests_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "pull_requests=write",
+      "our_permissions": "contents=read, pull_requests=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls/3/comments/4785242905/replies",
+          "status": 201,
+          "accepted_permissions": "pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:32:20.708+00:00"
+    },
+    {
+      "tool": "create_branch",
+      "toolset": "repos_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "contents=write; contents=write,workflows=write",
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/git/ref/heads/main",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        },
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/git/refs",
+          "status": 201,
+          "accepted_permissions": "contents=write; contents=write,workflows=write"
+        }
+      ],
+      "ts": "2026-12-03T13:32:22.577+00:00"
+    },
+    {
+      "tool": "get_commit",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/commits/d53be7f05a8da2d5baea39b06e7d7ffd21f64ead",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:28.332+00:00"
+    },
+    {
+      "tool": "create_or_update_file",
+      "toolset": "repos_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "contents=write; contents=write,workflows=write",
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/repos/Jayaram13690/mcp-sandbox/contents/docs/user-1.txt",
+          "status": 201,
+          "accepted_permissions": "contents=write; contents=write,workflows=write"
+        }
+      ],
+      "ts": "2026-12-03T13:32:29.849+00:00"
+    },
+    {
+      "tool": "create_pull_request",
+      "toolset": "pull_requests_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "pull_requests=write",
+      "our_permissions": "contents=read, pull_requests=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls",
+          "status": 201,
+          "accepted_permissions": "pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:32:38.246+00:00"
+    },
+    {
+      "tool": "issue_write",
+      "toolset": "issues_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "issues=write",
+      "our_permissions": "issues=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/issues",
+          "status": 201,
+          "accepted_permissions": "issues=write"
+        }
+      ],
+      "ts": "2026-12-03T13:32:39.552+00:00"
+    },
+    {
+      "tool": "list_commits",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/commits",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:32:40.214+00:00"
+    },
+    {
+      "tool": "merge_pull_request",
+      "toolset": "pull_requests_destructive",
+      "risk": "D",
+      "outcome": "approval_requested",
+      "audit_outcome": "approval_requested",
+      "http_status": null,
+      "required_permission": null,
+      "our_permissions": "contents=write, pull_requests=write",
+      "detail": "",
+      "requests": [],
+      "ts": "2026-12-03T13:32:46.345+00:00"
+    },
+    {
+      "tool": "merge_pull_request",
+      "toolset": "pull_requests_destructive",
+      "risk": "D",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=write",
+      "our_permissions": "contents=write, pull_requests=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls/7/merge",
+          "status": 200,
+          "accepted_permissions": "contents=write"
+        }
+      ],
+      "ts": "2026-12-03T13:35:46.145+00:00"
+    },
+    {
+      "tool": "update_pull_request_branch",
+      "toolset": "pull_requests_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 202,
+      "required_permission": "pull_requests=write",
+      "our_permissions": "contents=read, pull_requests=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/repos/Jayaram13690/mcp-sandbox/pulls/3/update-branch",
+          "status": 202,
+          "accepted_permissions": "pull_requests=write"
+        }
+      ],
+      "ts": "2026-12-03T13:35:51.572+00:00"
+    },
+    {
+      "tool": "create_or_update_file",
+      "toolset": "repos_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "contents=write; contents=write,workflows=write",
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/repos/Jayaram13690/mcp-sandbox/contents/docs/delete-me.txt",
+          "status": 201,
+          "accepted_permissions": "contents=write; contents=write,workflows=write"
+        }
+      ],
+      "ts": "2026-12-03T13:39:31.938+00:00"
+    },
+    {
+      "tool": "get_file_contents",
+      "toolset": "repos",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/contents/docs/delete-me.txt",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:39:34.921+00:00"
+    },
+    {
+      "tool": "delete_file",
+      "toolset": "repos_destructive",
+      "risk": "D",
+      "outcome": "approval_requested",
+      "audit_outcome": "approval_requested",
+      "http_status": null,
+      "required_permission": null,
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [],
+      "ts": "2026-12-03T13:39:38.135+00:00"
+    },
+    {
+      "tool": "delete_file",
+      "toolset": "repos_destructive",
+      "risk": "D",
+      "outcome": "policy_denied",
+      "audit_outcome": "denied:approval_invalid",
+      "http_status": null,
+      "required_permission": null,
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [],
+      "ts": "2026-12-03T13:43:31.829+00:00"
+    },
+    {
+      "tool": "delete_file",
+      "toolset": "repos_destructive",
+      "risk": "D",
+      "outcome": "approval_requested",
+      "audit_outcome": "approval_requested",
+      "http_status": null,
+      "required_permission": null,
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [],
+      "ts": "2026-12-03T13:43:35.648+00:00"
+    },
+    {
+      "tool": "delete_file",
+      "toolset": "repos_destructive",
+      "risk": "D",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=write; contents=write,workflows=write",
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "/repos/Jayaram13690/mcp-sandbox/contents/docs/delete-me.txt",
+          "status": 200,
+          "accepted_permissions": "contents=write; contents=write,workflows=write"
+        }
+      ],
+      "ts": "2026-12-03T13:46:23.932+00:00"
+    },
+    {
+      "tool": "whoami",
+      "toolset": "context",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": null,
+      "required_permission": null,
+      "our_permissions": "metadata=read",
+      "detail": "",
+      "requests": [],
+      "ts": "2026-12-03T13:48:32.581+00:00"
+    },
+    {
+      "tool": "get_repository_tree",
+      "toolset": "git",
+      "risk": "R",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 200,
+      "required_permission": "contents=read",
+      "our_permissions": "contents=read, metadata=read",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/git/trees/HEAD",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        }
+      ],
+      "ts": "2026-12-03T13:48:35.117+00:00"
+    },
+    {
+      "tool": "create_or_update_file",
+      "toolset": "repos_write",
+      "risk": "W",
+      "outcome": "policy_denied",
+      "audit_outcome": "denied:protected_branch",
+      "http_status": null,
+      "required_permission": null,
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox",
+          "status": 200,
+          "accepted_permissions": "metadata=read"
+        }
+      ],
+      "ts": "2026-12-03T13:48:39.184+00:00"
+    },
+    {
+      "tool": "create_branch",
+      "toolset": "repos_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "contents=write; contents=write,workflows=write",
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox",
+          "status": 200,
+          "accepted_permissions": "metadata=read"
+        },
+        {
+          "method": "GET",
+          "path": "/repos/Jayaram13690/mcp-sandbox/git/ref/heads/main",
+          "status": 200,
+          "accepted_permissions": "contents=read"
+        },
+        {
+          "method": "POST",
+          "path": "/repos/Jayaram13690/mcp-sandbox/git/refs",
+          "status": 201,
+          "accepted_permissions": "contents=write; contents=write,workflows=write"
+        }
+      ],
+      "ts": "2026-12-03T13:48:44.459+00:00"
+    },
+    {
+      "tool": "create_or_update_file",
+      "toolset": "repos_write",
+      "risk": "W",
+      "outcome": "ok",
+      "audit_outcome": "ok",
+      "http_status": 201,
+      "required_permission": "contents=write; contents=write,workflows=write",
+      "our_permissions": "contents=write",
+      "detail": "",
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/repos/Jayaram13690/mcp-sandbox/contents/FOO.md",
+          "status": 201,
+          "accepted_permissions": "contents=write; contents=write,workflows=write"
+        }
+      ],
+      "ts": "2026-12-03T13:48:48.581+00:00"
+    }
+  ]
+}

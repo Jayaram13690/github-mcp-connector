@@ -49,7 +49,7 @@ def register_enabled_toolsets(deps: ToolDeps, settings: Settings) -> list[Toolse
     registered: list[Toolset] = []
     for toolset, register in REGISTRY.items():
         if settings.toolset_enabled(toolset):
-            scoped = replace(deps, mcp=ScopedMCP(deps.mcp, deps.runtime, toolset))  # type: ignore[arg-type]
+            scoped = replace(deps, mcp=ScopedMCP(deps.mcp, deps.runtime, toolset, settings.enable_unverified_tools))  # type: ignore[arg-type]
             register(scoped)
             registered.append(toolset)
     log.info("toolsets registered", extra={"toolsets": [t.value for t in registered]})

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
@@ -24,6 +25,11 @@ log = logging.getLogger("github_mcp.github")
 _MAX_RETRY_AFTER = 5.0
 _WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 _LOG_REDIRECT_SUFFIXES = (".githubusercontent.com", ".blob.core.windows.net")
+
+
+# Headers an observer may see. x-accepted-github-permissions names the permission an endpoint requires.
+OBSERVED_HEADERS = ("x-accepted-github-permissions", "x-ratelimit-remaining", "x-ratelimit-resource", "x-github-request-id")
+ResponseObserver = Callable[[str, str, int, Mapping[str, str]], None]
 
 
 class GitHubApi(Protocol):
@@ -72,7 +78,9 @@ class HttpxGitHubClient:
         settings: Settings,
         transport: httpx.AsyncBaseTransport | None = None,
         breaker: CircuitBreaker | None = None,
+        on_response: ResponseObserver | None = None,
     ) -> None:
+        self._on_response = on_response
         self._max_chars = settings.max_response_chars
         self._retries = settings.github_max_retries
         self._breaker = breaker or CircuitBreaker()
@@ -91,6 +99,17 @@ class HttpxGitHubClient:
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+    def _observe(self, method: str, path: str, response: httpx.Response) -> None:
+        """Tell the optional observer about a response. It gets method, path, status and a small allowlist of
+        headers: never the token, the request body or the response body. Observer errors are swallowed."""
+        if self._on_response is None:
+            return
+        headers = {k: response.headers[k] for k in OBSERVED_HEADERS if k in response.headers}
+        try:
+            self._on_response(method, path, response.status_code, headers)
+        except Exception:  # noqa: BLE001 - observability must never break a real call
+            log.debug("response observer failed", exc_info=True)
 
     # -- public API -------------------------------------------------------
     async def get_json(self, token: str, path: str, params: dict[str, Any] | None = None) -> Any:
@@ -114,7 +133,7 @@ class HttpxGitHubClient:
             async with httpx.AsyncClient(timeout=self._client.timeout, follow_redirects=False) as bare:
                 response = await bare.get(location)  # no Authorization header
             if response.status_code != 200:
-                raise from_status(response.status_code)
+                raise from_status(response.status_code, response.headers.get("x-accepted-github-permissions"))
         return response.text[: self._max_chars * 4]
 
     async def send_json(
@@ -159,6 +178,7 @@ class HttpxGitHubClient:
                 self._breaker.failure()
             else:
                 status = response.status_code
+                self._observe(method, path, response)
                 if response.is_redirect and allow_redirect:
                     self._breaker.success()
                     return response
@@ -174,7 +194,7 @@ class HttpxGitHubClient:
                         raise last
                     await asyncio.sleep(delay)
                     continue
-                last = _with_detail(from_status(status), response)
+                last = _with_detail(from_status(status, response.headers.get("x-accepted-github-permissions")), response)
                 if status < 500:
                     raise last
             if attempt < retries:
@@ -207,4 +227,4 @@ def _with_detail(error: GitHubError, response: httpx.Response) -> GitHubError:
         return error
     from observability.logging import redact
 
-    return type(error)(f"{error.safe_message} GitHub says: {redact(message)}", error.status)
+    return type(error)(f"{error.safe_message} GitHub says: {redact(message)}", error.status, error.accepted_permissions)

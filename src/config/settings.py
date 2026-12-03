@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     max_response_chars: int = Field(default=60_000, ge=1_000, le=1_000_000)
     max_page_size: int = Field(default=50, ge=1, le=100)
     tenant_id: str = "default"
+    # Opt-in: log method, path, status and required-permission header of every GitHub call (no tokens or bodies).
+    log_github_calls: bool = False
+    # Tools never exercised against real GitHub (fork_repository, create_repository) stay unregistered unless this is on.
+    enable_unverified_tools: bool = False
 
     enable_context: bool = True
     enable_repos: bool = True

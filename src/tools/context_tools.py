@@ -4,7 +4,7 @@ from typing import Any
 
 from config import Toolset
 from github.validators import Slug
-from policy import Principal, PrincipalType
+from policy import USER_ONLY, Principal, PrincipalType
 from tools.base import READ_ONLY, ToolDeps
 
 TOOLSET = Toolset.CONTEXT
@@ -48,23 +48,23 @@ def register(d: ToolDeps) -> None:
 
     @d.mcp.tool(
         name="get_me", description="Get the authenticated GitHub user (signed-in users only).",
-        annotations=READ_ONLY, user_only=True,
+        annotations=READ_ONLY, callers=USER_ONLY,
     )
     async def get_me() -> dict[str, Any]:
-        return await rt.run(TOOLSET, "get_me", lambda t: svc.get_me(t), user_only=True)
+        return await rt.run(TOOLSET, "get_me", lambda t: svc.get_me(t), callers=USER_ONLY)
 
     @d.mcp.tool(
         name="get_teams", description="List teams in an organization (signed-in users only).",
-        annotations=READ_ONLY, user_only=True,
+        annotations=READ_ONLY, callers=USER_ONLY,
     )
     async def get_teams(org: Slug) -> dict[str, Any]:
         return await rt.run(
-            TOOLSET, "get_teams", lambda t: svc.get_teams(t, org), arguments={"org": org}, user_only=True
+            TOOLSET, "get_teams", lambda t: svc.get_teams(t, org), arguments={"org": org}, callers=USER_ONLY
         )
 
     @d.mcp.tool(
         name="get_team_members", description="List members of a team (signed-in users only).",
-        annotations=READ_ONLY, user_only=True,
+        annotations=READ_ONLY, callers=USER_ONLY,
     )
     async def get_team_members(org: Slug, team_slug: Slug) -> dict[str, Any]:
         return await rt.run(
@@ -72,5 +72,5 @@ def register(d: ToolDeps) -> None:
             "get_team_members",
             lambda t: svc.get_team_members(t, org, team_slug),
             arguments={"org": org, "team_slug": team_slug},
-            user_only=True,
+            callers=USER_ONLY,
         )

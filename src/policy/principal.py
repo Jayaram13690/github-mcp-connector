@@ -11,6 +11,11 @@ class PrincipalType(StrEnum):
     MACHINE = "machine"
 
 
+# Caller types a tool supports. Every tool declares this; the default is both.
+ALL_CALLERS: frozenset[PrincipalType] = frozenset(PrincipalType)
+USER_ONLY: frozenset[PrincipalType] = frozenset({PrincipalType.USER})
+
+
 @dataclass(frozen=True, slots=True)
 class Principal:
     """Verified caller identity. tenant_id is never taken from tool arguments."""

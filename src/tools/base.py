@@ -15,7 +15,7 @@ from auth import AuthenticationError, TokenSource
 from config import TOOLSET_RISK, Risk, Toolset
 from github.errors import GitHubError
 from observability import args_hash, record_tool_call
-from policy import PolicyDenied, PolicyEngine, Principal, PrincipalType
+from policy import ALL_CALLERS, PolicyDenied, PolicyEngine, Principal
 from policy.approvals import ApprovalService
 from service import Services
 from service.idempotency import IdempotencyConflict, IdempotencyStore
@@ -42,11 +42,12 @@ class ToolRuntime:
         self._idempotency = idempotency
         self._approvals = approvals
 
-    def visible(self, toolset: Toolset, user_only: bool = False) -> Callable[[Any], bool]:
+    def visible(self, toolset: Toolset, callers: frozenset = ALL_CALLERS) -> Callable[[Any], bool]:
         """Per-principal visibility: a tool the caller's policy denies is hidden and uncallable.
 
-        ``user_only`` tools (they call user-scoped GitHub endpoints that installation tokens
-        cannot reach) are also hidden from machine principals.
+        ``callers`` is the set of caller types the tool supports (recorded in docs/TOOLSET_MATRIX.md). A tool
+        that cannot work for a caller type, for example one that calls user-scoped GitHub endpoints that
+        installation tokens cannot reach, is hidden from that type.
 
         Unauthenticated callers pass here so that invocation reports the real error;
         over HTTP they are already rejected by the auth layer.
@@ -58,7 +59,7 @@ class ToolRuntime:
                 principal = self._tokens.principal()
             except AuthenticationError:
                 return True
-            if user_only and principal.type is PrincipalType.MACHINE:
+            if principal.type not in callers:
                 return False
             return self._policy.decide(principal, toolset, risk).allowed
 
@@ -95,7 +96,7 @@ class ToolRuntime:
         approval_id: str | None = None,
         preview: str | None = None,
         precheck: Callable[[str], Awaitable[Any]] | None = None,
-        user_only: bool = False,
+        callers: frozenset = ALL_CALLERS,
     ) -> dict[str, Any]:
         risk = TOOLSET_RISK[toolset]
         arguments = arguments or {}
@@ -116,9 +117,9 @@ class ToolRuntime:
                 args_digest=digest,
             )
 
-        if user_only and principal.type is PrincipalType.MACHINE:  # defense in depth behind visibility
-            audit("denied:user_only")
-            raise ToolError("Not permitted: this tool needs a signed-in user, not a machine client.")
+        if principal.type not in callers:  # defense in depth behind visibility
+            audit("denied:caller_not_supported")
+            raise ToolError(f"Not permitted: this tool is not available to {principal.type.value} callers.")
 
         decision = self._policy.decide(principal, toolset, risk, repo)
         if not decision.allowed:
@@ -213,13 +214,18 @@ class ToolRuntime:
 class ScopedMCP:
     """Registers tools with the toolset's per-principal visibility check attached."""
 
-    def __init__(self, mcp: FastMCP, runtime: ToolRuntime, toolset: Toolset) -> None:
+    def __init__(self, mcp: FastMCP, runtime: ToolRuntime, toolset: Toolset, allow_unverified: bool = False) -> None:
         self._mcp = mcp
         self._runtime = runtime
         self._toolset = toolset
+        self._allow_unverified = allow_unverified
 
-    def tool(self, *args: Any, user_only: bool = False, **kwargs: Any) -> Any:
-        return self._mcp.tool(*args, auth=self._runtime.visible(self._toolset, user_only), **kwargs)
+    def tool(self, *args: Any, callers: frozenset = ALL_CALLERS, verified: bool = True, **kwargs: Any) -> Any:
+        """Register a tool. ``verified=False`` tools (never exercised against real GitHub) are only
+        registered when ENABLE_UNVERIFIED_TOOLS is on."""
+        if not verified and not self._allow_unverified:
+            return lambda fn: fn  # not registered: it cannot be seen or called
+        return self._mcp.tool(*args, auth=self._runtime.visible(self._toolset, callers), **kwargs)
 
 
 @dataclass(frozen=True, slots=True)

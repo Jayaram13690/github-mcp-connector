@@ -57,7 +57,9 @@ def register(d: ToolDeps) -> None:
             },
         )
 
-    @mcp.tool(name="fork_repository", description="Fork a repository to the caller's account or an organization.", annotations=WRITE)
+    # verified=False: never exercised against real GitHub, and it needs the Administration permission, which the App
+    # does not have. Not registered unless ENABLE_UNVERIFIED_TOOLS is on.
+    @mcp.tool(name="fork_repository", description="Fork a repository to the caller's account or an organization.", annotations=WRITE, verified=False)
     async def fork_repository(
         owner: Owner, repo: Repo, idempotency_key: IdempotencyKey, organization: Owner | None = None
     ) -> dict[str, Any]:

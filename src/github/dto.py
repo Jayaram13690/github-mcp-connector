@@ -89,6 +89,16 @@ PULL_FILE: Spec = {
     "additions": "additions",
     "deletions": "deletions",
 }
+REVIEW_COMMENT: Spec = {
+    "id": "id",
+    "author": "user.login",
+    "path": "path",
+    "line": "line",
+    "side": "side",
+    "in_reply_to_id": "in_reply_to_id",
+    "created_at": "created_at",
+    "html_url": "html_url",
+}
 REVIEW: Spec = {"id": "id", "author": "user.login", "state": "state", "submitted_at": "submitted_at"}
 RUN: Spec = {
     "id": "id",

@@ -9,7 +9,7 @@ from fastmcp.exceptions import ToolError
 
 from config import READ_TOOLSETS, Toolset
 from main import create_server
-from policy import Principal, PrincipalType
+from policy import USER_ONLY, Principal, PrincipalType
 from tests.conftest import CANARY_TOKEN, FakeGitHub, FakeTokenSource, make_settings
 
 USER_ONLY = {"get_me", "get_teams", "get_team_members"}
@@ -67,10 +67,10 @@ async def test_runtime_refuses_user_only_for_machines_even_if_visibility_were_by
         return {}
 
     with caplog.at_level(logging.INFO, logger="github_mcp.audit"):
-        with pytest.raises(ToolError, match="signed-in user"):
-            await runtime.run(Toolset.CONTEXT, "get_me", call, user_only=True)
+        with pytest.raises(ToolError, match="not available to machine callers"):
+            await runtime.run(Toolset.CONTEXT, "get_me", call, callers=USER_ONLY)
     assert called == []
-    assert [r.outcome for r in caplog.records if r.name == "github_mcp.audit"] == ["denied:user_only"]
+    assert [r.outcome for r in caplog.records if r.name == "github_mcp.audit"] == ["denied:caller_not_supported"]
 
 
 # ------------------------------------------------------------------- whoami

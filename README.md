@@ -64,11 +64,11 @@ python -m cli.admin service-key create --client-id <id> | revoke <key_id>
 
 | Flag | Tools |
 |---|---|
-| `ENABLE_REPOS_WRITE` | create_branch, create_or_update_file, fork_repository |
+| `ENABLE_REPOS_WRITE` | create_branch, create_or_update_file (fork_repository: unverified, see below) |
 | `ENABLE_ISSUES_WRITE` | add_issue_comment, update_issue_comment, issue_write, label_write (create/update only) |
 | `ENABLE_PULL_REQUESTS_WRITE` | create_pull_request, update_pull_request, update_pull_request_branch, create_pull_request_review, add_reply_to_pull_request_comment |
 | `ENABLE_ACTIONS_WRITE` | run_workflow, rerun_workflow_run, cancel_workflow_run |
-| `ENABLE_REPOS_DESTRUCTIVE` | delete_file, create_repository (approval required) |
+| `ENABLE_REPOS_DESTRUCTIVE` | delete_file (approval required). create_repository: unverified, see below |
 | `ENABLE_PULL_REQUESTS_DESTRUCTIVE` | merge_pull_request (approval required) |
 
 Every write tool requires an `idempotency_key`: the same key and arguments replays the stored result; the
@@ -82,6 +82,16 @@ human saw it. The model receives the `approval_id` and could repeat the call its
 host prompting the user for tools marked `destructiveHint`; a server-enforced one would need MCP elicitation
 (stateful sessions, while this server runs `stateless_http`). Destructive toolsets are a global flag, not the
 per-tenant opt-in the plan describes.
+**Unverified tools.** `fork_repository` and `create_repository` have never been exercised against real GitHub (the first
+needs the Administration permission, which the App does not have), so they are **not registered** unless
+`ENABLE_UNVERIFIED_TOOLS=true`, even when their toolsets are on.
+
+**Tool support per caller.** `docs/TOOLSET_MATRIX.md` records, for every tool, what happened for a signed-in user and for a
+machine client and which permission GitHub says each endpoint needs. It is generated from live probe results, and
+`tests/integration/test_matrix_lockin.py` fails if tool visibility, the permission mapping or the document drift from them.
+Each tool declares the caller types it supports; unsupported callers never see it. Denied calls name the missing App
+permission when GitHub reports it.
+
 **Protected branches.** `PROTECTED_BRANCHES` (default `["main","master"]`, glob patterns, `[]` = off) blocks
 `create_or_update_file`, `delete_file` and `create_branch` from touching matching branches. An omitted `branch`
 resolves to the repo's real default branch first, so forgetting to name a branch cannot commit to it. Destructive

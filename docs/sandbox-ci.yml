@@ -1,0 +1,26 @@
+name: sandbox-ci
+
+# Tiny workflow for the Phase 4 probes. It only prints text: no checkout, no secrets, no third-party actions.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: "Free text echoed into the log"
+        required: false
+        default: "probe"
+
+permissions:
+  contents: read
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Say hello
+        run: |
+          echo "sandbox workflow ran"
+          echo "event: ${{ github.event_name }}"
+          echo "note: ${{ github.event.inputs.note }}"

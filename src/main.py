@@ -33,6 +33,7 @@ from config import Settings, load_settings
 from github import GitHubApi, HttpxGitHubClient
 from web import RequestContextMiddleware, register_health_routes, register_machine_token_route
 from observability import configure_logging
+from observability.github_calls import log_github_call
 from policy import DefaultPolicyEngine, PolicyEngine
 from policy.approvals import ApprovalService
 from service import build_services
@@ -54,7 +55,9 @@ def create_server(
 ) -> FastMCP:
     """Build the FastMCP server. Every collaborator can be injected (tests, future backends)."""
     owns_client = api is None
-    github_api: GitHubApi = api or HttpxGitHubClient(settings)
+    github_api: GitHubApi = api or HttpxGitHubClient(
+        settings, on_response=log_github_call if settings.log_github_calls else None
+    )
 
     user_provider: NoDcrGitHubProvider | None = None
     issuer: MachineTokenIssuer | None = None

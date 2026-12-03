@@ -45,6 +45,7 @@ def register(d: ToolDeps) -> None:
             "approval preview and changes nothing; repeat with the approval_id after the user confirms."
         ),
         annotations=DESTRUCTIVE,
+        verified=False,  # never exercised against real GitHub; not registered unless ENABLE_UNVERIFIED_TOOLS is on
     )
     async def create_repository(
         name: Repo, idempotency_key: IdempotencyKey, org: Owner | None = None,

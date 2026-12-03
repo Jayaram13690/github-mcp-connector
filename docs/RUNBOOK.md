@@ -170,6 +170,8 @@ Move-Item "$env:USERPROFILE\Downloads\<your-app>.private-key.pem" C:\secrets\acm
 | `ALLOWED_ORIGINS` | `["https://claude.ai"]` |
 | `PROTECTED_BRANCHES` | `["main","master"]` (`[]` turns the guard off) |
 | `ENABLE_ISSUES_WRITE`, `ENABLE_REPOS_WRITE`, `ENABLE_PULL_REQUESTS_WRITE`, ... | `true` to turn a toolset on (default off) |
+| `ENABLE_UNVERIFIED_TOOLS` | `false`. `true` also registers `fork_repository` and `create_repository` (never exercised against real GitHub) |
+| `LOG_GITHUB_CALLS` | `false`. `true` logs method, path, status and GitHub's required-permission header for every GitHub call (no tokens or bodies) |
 | Machine identity: `ENABLE_MACHINE_AUTH=true`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_FILE=C:/secrets/acme-app.pem`, `MACHINE_STORE_DIR=.machine-store` | See section 5 |
 
 Use forward slashes in the key path. Production also needs `REDIS_URL` instead of `MACHINE_STORE_DIR`.
@@ -244,7 +246,7 @@ Audit trail (one JSON line per tool call):
 Get-Content server.log -Wait | Select-String "github_mcp.audit"
 ```
 Fields: `actor`, `tenant`, `toolset`, `tool`, `risk` (R/W/D), `outcome`, `args_hash`. Outcomes: `ok`, `replay`,
-`denied`, `denied:protected_branch`, `denied:user_only`, `approval_requested`, `error:<status>`.
+`denied`, `denied:protected_branch`, `denied:caller_not_supported`, `approval_requested`, `error:<status>`.
 
 ---
 
@@ -460,6 +462,7 @@ git add <files>; git commit -m "<message>"; git push
 | "idempotency key was already used with different arguments" | A write tool was retried with the same key but different input. Use a new key |
 | `update : The term 'update' is not recognized` | You ran only part of the command. Use the full `uv run python -m cli.admin machine-client update ...` |
 | `cli.appinfo`: GitHub rejected the App JWT (401) | Wrong `GITHUB_APP_CLIENT_ID`, or the private key file is not the one for this App. Compare the fingerprint with GitHub -> Private keys |
+| Tunnel URL gives no response or "Non-existent domain" although `cloudflared` is still running | Cloudflare removed the account-less tunnel hostname (no uptime guarantee). Start a new tunnel, then follow 6.4 (new `PUBLIC_BASE_URL`, App callback URL, restart, re-add Claude Code entries) |
 | `cloudflared` is not recognized | Not installed, or the terminal was opened before install. Run the winget command, then open a **new** terminal |
 | `pytest.exe` blocked by Application Control | Run `uv run python -m pytest` instead |
 | `python -m cli.admin` cannot import | `$env:PYTHONPATH = "src"` is not set in this window |
