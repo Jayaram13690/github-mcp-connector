@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption,
 from key_value.aio.stores.memory import MemoryStore
 
 from auth import GitHubAppInstallationTokens, MachineJWTVerifier, MachineTokenIssuer, ServiceKeyVerifier
+from auth.app_jwt import PemAppJwtSigner
 from auth.machine_clients import MAX_LIFETIME_DAYS, StoreMachineRegistry
 from auth.machine_tokens import PRINCIPAL_CLAIM, derive_key
 from auth.permissions import permissions_for
@@ -214,7 +215,7 @@ def install_api(expires_in=3600, clock=None):
 async def test_installation_token_request_is_least_privilege_and_app_jwt_is_valid():
     private, public = pem()
     api, clock = install_api()
-    tokens = GitHubAppInstallationTokens("12345", private, api, clock=clock)
+    tokens = GitHubAppInstallationTokens("12345", PemAppJwtSigner(private), api, clock=clock)
     token = await tokens.token_for(machine_principal())
 
     assert token.startswith("ghs_")
@@ -229,7 +230,7 @@ async def test_installation_token_request_is_least_privilege_and_app_jwt_is_vali
 async def test_installation_token_cached_then_refreshed_before_expiry():
     private, _ = pem()
     api, clock = install_api(expires_in=3600)
-    tokens = GitHubAppInstallationTokens("1", private, api, clock=clock)
+    tokens = GitHubAppInstallationTokens("1", PemAppJwtSigner(private), api, clock=clock)
     first = await tokens.token_for(machine_principal())
     assert await tokens.token_for(machine_principal()) == first and len(api.writes) == 1
     clock.now += 3600 - 200  # inside the 5-minute refresh buffer
@@ -241,7 +242,7 @@ async def test_installation_token_single_flight_and_per_scope_cache():
 
     private, _ = pem()
     api, clock = install_api()
-    tokens = GitHubAppInstallationTokens("1", private, api, clock=clock)
+    tokens = GitHubAppInstallationTokens("1", PemAppJwtSigner(private), api, clock=clock)
     await asyncio.gather(*(tokens.token_for(machine_principal()) for _ in range(5)))
     assert len(api.writes) == 1
     await tokens.token_for(machine_principal(toolsets=frozenset({Toolset.ISSUES})))  # different perms
@@ -250,7 +251,7 @@ async def test_installation_token_single_flight_and_per_scope_cache():
 
 async def test_installation_tokens_require_scope():
     private, _ = pem()
-    tokens = GitHubAppInstallationTokens("1", private, FakeGitHub())
+    tokens = GitHubAppInstallationTokens("1", PemAppJwtSigner(private), FakeGitHub())
     for bad in (machine_principal(installation_id=None), machine_principal(repo_allowlist=frozenset()), machine_principal(toolsets=None)):
         with pytest.raises(GitHubError):
             await tokens.token_for(bad)

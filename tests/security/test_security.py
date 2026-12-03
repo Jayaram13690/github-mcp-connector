@@ -85,6 +85,9 @@ async def test_no_generic_call_any_endpoint_tool():
     assert not names & forbidden
 
 
+READ_ONLY_EXCEPTIONS = {"whoami"}  # read-only tools whose names don't start with get/list/search
+
+
 def test_no_write_verbs_in_registered_tool_names():
     import asyncio
 
@@ -93,5 +96,5 @@ def test_no_write_verbs_in_registered_tool_names():
             return [t.name for t in await c.list_tools()]
 
     for n in asyncio.run(names()):
-        assert n.split("_")[0] in {"get", "list", "search"}, n
+        assert n in READ_ONLY_EXCEPTIONS or n.split("_")[0] in {"get", "list", "search"}, n
     assert json  # silence unused import
