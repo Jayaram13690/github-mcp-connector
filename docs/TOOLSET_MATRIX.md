@@ -18,7 +18,7 @@ Outcome words: **ok** worked; **precondition** the endpoint was reached and perm
 | `create_pull_request_review` | pull_requests_write | W | ok | ok | pull_requests=write | contents=read, pull_requests=write | yes |  |
 | `create_repository` | repos_destructive | D | skipped (D2) | hidden (by policy) | - | contents=write | - | Not exercised (decision D2). Not registered unless ENABLE_UNVERIFIED_TOOLS is on. |
 | `delete_file` | repos_destructive | D | ok (approval flow) | hidden (by policy) | contents=write; contents=write,workflows=write | contents=write | yes | Approval flow verified, including a refused tampered call. Machines never see it. |
-| `fork_repository` | repos_write | W | skipped (D2) | skipped | - | contents=write | - | Not exercised (decision D2). Needs Administration, which the App does not have. Not registered unless ENABLE_UNVERIFIED_TOOLS is on. |
+| `fork_repository` | repos_write | W | skipped (D2) | skipped | - | contents=write | - | Not exercised (decision D2): not tested live. GitHub's docs say fork works with GitHub Apps installed on both the source and destination accounts. Not registered unless ENABLE_UNVERIFIED_TOOLS is on. |
 | `get_commit` | repos | R | ok | ok | contents=read | contents=read, metadata=read | yes |  |
 | `get_file_contents` | repos | R | ok | ok | contents=read | contents=read, metadata=read | yes |  |
 | `get_issue` | issues | R | ok | ok | issues=read | issues=read, metadata=read | yes |  |

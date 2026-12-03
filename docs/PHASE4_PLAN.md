@@ -10,7 +10,7 @@ which GitHub permission the endpoint needs, and make the connector offer each ca
 | # | Decision | Choice | Why |
 |---|---|---|---|
 | D1 | How to probe the **user** path | A checklist prompt run in Claude Code, audit log as evidence | Needs a browser sign-in; avoids a dev-only token path |
-| D2 | `create_repository`, `fork_repository` | **No real calls.** Mark as unsupported / keep off | They need broader permissions (Administration) than we grant |
+| D2 | `create_repository`, `fork_repository` | **No real calls.** Mark as unsupported / keep off | `create_repository` needs broader permissions than we grant; `fork_repository` is untested (docs say Apps can fork) |
 | D3 | Where tests may write | **`Jayaram13690/mcp-sandbox` only** | Private throwaway repo; nothing else touched |
 | D4 | App permissions | **Administration removed** before probing | Not needed; would blur results |
 | D5 | Destructive tools | Probed on the **user path only** | Machine clients can never use them by policy |
@@ -92,7 +92,7 @@ Columns: tool, toolset, risk, user result, machine result, permission GitHub req
 1. `get_teams`, `get_team_members` fail for machines (no org members permission) and may fail for users on a personal account.
 2. `search_*` behave differently under installation tokens (possibly limited to installed repos).
 3. `get_job_logs` differs under installation tokens because of the log redirect.
-4. `create_repository` is unsupported with App tokens; `fork_repository` needs Administration.
+4. `create_repository` is unsupported with App tokens; `fork_repository` was not tested live (GitHub's docs say it works with Apps installed on both accounts).
 5. Some write tools expose permission-mapping gaps for machine clients.
 
 ## 8. Risks and mitigations

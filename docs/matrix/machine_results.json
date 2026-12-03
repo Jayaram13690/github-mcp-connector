@@ -614,7 +614,7 @@
       "http_status": null,
       "required_permission": null,
       "our_permissions": "contents=write",
-      "detail": "not exercised (decision D2): needs Administration, which the App does not have",
+      "detail": "not exercised (decision D2): not tested live. GitHub's docs say fork works with GitHub Apps installed on both the source and destination accounts",
       "requests": []
     },
     {

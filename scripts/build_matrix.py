@@ -34,7 +34,7 @@ NOTES = {
     "merge_pull_request": "GitHub needs contents=write for the merge call. Destructive: approval flow verified; machines never see it.",
     "delete_file": "Approval flow verified, including a refused tampered call. Machines never see it.",
     "create_repository": "Not exercised (decision D2). Not registered unless ENABLE_UNVERIFIED_TOOLS is on.",
-    "fork_repository": "Not exercised (decision D2). Needs Administration, which the App does not have. Not registered unless ENABLE_UNVERIFIED_TOOLS is on.",
+    "fork_repository": "Not exercised (decision D2): not tested live. GitHub's docs say fork works with GitHub Apps installed on both the source and destination accounts. Not registered unless ENABLE_UNVERIFIED_TOOLS is on.",
     "get_job_logs": "302 redirect to the log blob, fetched without credentials. Works for both callers.",
     "create_or_update_file": "Editing .github/workflows/* additionally needs workflows=write (not granted).",
     "create_branch": "Decisive request is the ref creation (contents=write); earlier lookups need only read.",

@@ -38,3 +38,16 @@ def test_third_party_loggers_use_our_redacting_handler(capsys):
     assert TOKEN not in out and "abcdefgh12345" not in out
     lines = [json.loads(line) for line in out.splitlines() if line.strip()]
     assert {line["logger"] for line in lines} >= {"fastmcp.server.test", "uvicorn.error"}
+
+
+def test_redacts_stateless_installation_tokens_anywhere():
+    jwt_part = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.c2lnbmF0dXJlLXBhcnQ"
+    token = f"ghs_123456_{jwt_part}"
+    for text in (f"token={token}", f"got {token} back", f'{{"token": "{token}"}}', f"Authorization: Bearer {token}"):
+        out = redact(text)
+        assert "ghs_123456" not in out and "eyJ" not in out and "c2lnbmF0dXJl" not in out, out
+
+
+def test_classic_tokens_still_redacted_and_plain_words_untouched():
+    assert "ghp_" not in redact("x ghp_" + "a" * 36)
+    assert redact("the ghost_town is fine") == "the ghost_town is fine"

@@ -14,7 +14,8 @@ request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id
 _REDACTIONS: list[tuple[re.Pattern[str], str]] = [
     # PEM private keys, including one-line "\n" forms and truncated blocks (no END marker).
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.DOTALL), "[REDACTED PRIVATE KEY]"),
-    (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"), "[REDACTED]"),
+    # ghs_<appid>_<jwt> (stateless installation tokens) contains "_", "." and "-", so allow them in the body.
+    (re.compile(r"(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9_.-]{20,}|github_pat_[A-Za-z0-9_]{20,})"), "[REDACTED]"),
     (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 [REDACTED]"),
     (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b"), "[REDACTED]"),
     (re.compile(r"(?i)\b(client_secret|code|refresh_token|access_token)=[^&\s]+"), r"\1=[REDACTED]"),

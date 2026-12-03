@@ -244,7 +244,7 @@ async def run(args: argparse.Namespace) -> int:
                 got = await probe("get_file_contents", {**B, "path": path, "ref": branch}, note="(setup for update)")
                 if got and got.get("sha"):
                     await probe("create_or_update_file", {**B, "path": path, "branch": branch, "content": "probe\nupdated\n", "message": "probe: update file", "sha": got["sha"], "idempotency_key": key("file2")}, note="(update existing file)")
-        skip("fork_repository", "not exercised (decision D2): needs Administration, which the App does not have")
+        skip("fork_repository", "not exercised (decision D2): not tested live. GitHub's docs say fork works with GitHub Apps installed on both the source and destination accounts")
 
         comment = await probe("add_issue_comment", {**B, "number": args.issue, "body": f"probe comment {run_id}", "idempotency_key": key("comment")})
         if comment:
