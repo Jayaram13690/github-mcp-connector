@@ -17,7 +17,8 @@ TOOLSET_PERMISSIONS: dict[Toolset, dict[str, str]] = {
     Toolset.ACTIONS: {"metadata": "read", "actions": "read"},
     Toolset.REPOS_WRITE: {"contents": "write"},
     Toolset.ISSUES_WRITE: {"issues": "write"},
-    Toolset.PULL_REQUESTS_WRITE: {"pull_requests": "write", "contents": "read"},
+    # contents: write because GitHub requires it for a GitHub App to call update-branch (it merges into the head branch).
+    Toolset.PULL_REQUESTS_WRITE: {"pull_requests": "write", "contents": "write"},
     Toolset.ACTIONS_WRITE: {"actions": "write"},
     Toolset.REPOS_DESTRUCTIVE: {"contents": "write"},
     Toolset.PULL_REQUESTS_DESTRUCTIVE: {"pull_requests": "write", "contents": "write"},

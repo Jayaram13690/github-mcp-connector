@@ -63,7 +63,7 @@ Add write levels **only** when you turn the matching flag on:
 |---|---|
 | `ENABLE_REPOS_WRITE`, `ENABLE_REPOS_DESTRUCTIVE` | Contents (+ Administration for `create_repository` **(verify)**) |
 | `ENABLE_ISSUES_WRITE` | Issues |
-| `ENABLE_PULL_REQUESTS_WRITE`, `ENABLE_PULL_REQUESTS_DESTRUCTIVE` | Pull requests (+ Contents for merge) |
+| `ENABLE_PULL_REQUESTS_WRITE`, `ENABLE_PULL_REQUESTS_DESTRUCTIVE` | Pull requests, and **Contents: Read and write** (needed by `update_pull_request_branch` and merge) |
 | `ENABLE_ACTIONS_WRITE` | Actions |
 
 Changing an App's permissions later makes GitHub ask each installation owner to approve the change.

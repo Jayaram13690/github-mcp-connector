@@ -168,6 +168,11 @@ def test_permissions_least_privilege_and_max_level_wins():
     assert "actions" not in merged
 
 
+def test_pull_request_writes_request_contents_write_for_update_branch():
+    # GitHub docs: a GitHub App calling update-branch "must also have permissions to write the contents of the head repository".
+    assert permissions_for({Toolset.PULL_REQUESTS_WRITE}) == {"pull_requests": "write", "contents": "write"}
+
+
 # ------------------------------------------------------ installation tokens
 def pem() -> tuple[str, object]:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)

@@ -93,7 +93,7 @@ flag on:
 | Repository permission | Level | Needed for |
 |---|---|---|
 | Metadata | Read (mandatory) | Everything |
-| Contents | Read, **Read and write** for `ENABLE_REPOS_WRITE` / `ENABLE_REPOS_DESTRUCTIVE` | Files, commits, branches, trees |
+| Contents | Read, **Read and write** for `ENABLE_REPOS_WRITE` / `ENABLE_REPOS_DESTRUCTIVE` / `ENABLE_PULL_REQUESTS_WRITE` / `_DESTRUCTIVE` (update-branch needs it) | Files, commits, branches, trees |
 | Issues | Read, **Read and write** for `ENABLE_ISSUES_WRITE` | Issues, comments, labels |
 | Pull requests | Read, **Read and write** for `ENABLE_PULL_REQUESTS_WRITE` / `_DESTRUCTIVE` | PRs, reviews, merge |
 | Actions | Read, **Read and write** for `ENABLE_ACTIONS_WRITE` | Workflow runs, jobs, logs |
