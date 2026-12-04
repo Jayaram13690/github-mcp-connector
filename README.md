@@ -1,117 +1,194 @@
 # GitHub MCP Connector
 
-Remote MCP server (FastMCP 4.2.6, Streamable HTTP, stateless) exposing read-only GitHub tools.
-The connector is its own OAuth authorization server in front of GitHub: hosts receive
-audience-bound connector JWTs, GitHub tokens stay server-side (encrypted), and there is no
-token passthrough and no Dynamic Client Registration.
+A remote [MCP](https://modelcontextprotocol.io) server that lets AI hosts (Claude Code, claude.ai, agent frameworks) work with GitHub.
+Built with FastMCP 4.2.6 (Streamable HTTP, stateless). It is its own OAuth authorization server in front of GitHub: hosts receive
+audience-bound connector tokens, GitHub tokens stay server-side (encrypted), and there is no token passthrough and no Dynamic Client Registration.
+
+**46 tools:** 28 read, 15 write, 3 destructive. Only the read tools are on by default. Write tools are switched on per toolset
+(see [Write tools](#write-tools)), and destructive tools need a two-step approval. Two identities are supported:
+
+| Identity | Who | How it signs in | GitHub token it uses |
+|---|---|---|---|
+| **Human** | A person using Claude Code or claude.ai | Browser sign-in with GitHub (OAuth, PKCE) | The person's own token, within what the GitHub App is installed on |
+| **Machine** | An unattended agent | Client id and secret, or a static service key | A short-lived GitHub App installation token, limited to its repos and toolsets |
+
+`docs/RUNBOOK.md` is the full operating guide (every command, GitHub App details, operations, troubleshooting).
+`docs/OFFICIAL_TOOL_DEFINITIONS.md` defines each tool from GitHub's official docs; `docs/TOOLSET_MATRIX.md` records what was verified live.
+
+## Setup
+
+You need: Python 3.12+, [uv](https://docs.astral.sh/uv/), a GitHub account, and a public HTTPS address for the server.
+Commands below are PowerShell (Windows); other shells need the equivalent syntax.
+
+### 1. Install and test
+```powershell
+uv sync
+uv run python -m pytest -q          # all tests should pass (1 is skipped on Windows)
+$env:PYTHONPATH = "src"             # once per PowerShell window: every `python -m ...` below needs it
+```
+(bash: `export PYTHONPATH=src`.) Without it, `python -m main` and `python -m cli.admin` fail with "No module named ...".
+
+### 2. Public URL: Cloudflare quick tunnel
+GitHub's sign-in redirect and Claude need a reachable HTTPS address. **The Cloudflare quick tunnel is the only option set up and
+tested in this project.** It needs no account and is for development only: the URL changes every time the tunnel restarts, and
+Cloudflare terminates TLS. ngrok, a named Cloudflare tunnel, or `localhost` for Claude Code on the same PC may work but are
+untested here; production needs your own domain and TLS (see `docs/PRODUCTION_PLAN.md`).
+```powershell
+winget install --id Cloudflare.cloudflared      # once; open a NEW terminal afterwards
+cloudflared tunnel --url http://localhost:8000
+```
+It prints `https://<random-words>.trycloudflare.com`. Call that `<URL>`. Keep the window open. A `502 Bad gateway` means the
+connector is not running yet.
+
+### 3. Create the GitHub App
+GitHub -> Settings -> Developer settings -> GitHub Apps -> New GitHub App. Key settings (full table in the runbook, section 2.2):
+
+| Field | Value |
+|---|---|
+| Callback URL | `<URL>/oauth/github/callback` (exact, no trailing slash) |
+| Expire user authorization tokens | On |
+| Request user authorization during installation | On |
+| Webhook | Off |
+| Where can it be installed | Only on this account |
+| Permissions | Metadata: Read. Contents, Issues, Pull requests, Actions: **Read** to start (raise to Read and write only for write tools you enable). **Never grant Administration.** |
+
+Then: generate a **client secret**, install the App on the repositories you want (Only select repositories), and for machine
+identity also generate a **private key** (`.pem`) and note the **App ID**. `uv run python -m cli.appinfo` prints the App ID,
+permissions and installation ids once the key is in `.env`.
+
+### 4. Configure `.env`
+```powershell
+cp .env.example .env                 # then edit; the file is git-ignored
+uv run python -m cli.genkey          # prints APP_MASTER_KEY=...  (token-signing and storage keys are derived from it)
+```
+Minimum for human identity:
+```
+ENVIRONMENT=development
+PUBLIC_BASE_URL=<URL>                # exactly the tunnel origin: no path, no trailing slash
+GITHUB_APP_CLIENT_ID=<from the App page>
+GITHUB_APP_CLIENT_SECRET=<from the App page>
+APP_MASTER_KEY=<from cli.genkey>
+```
+Every other setting has a safe default; see [Configuration](#configuration).
+
+### 5. Run
+```powershell
+uv run python -m main                # foreground; Ctrl+C stops it
+Invoke-RestMethod http://localhost:8000/health
+Invoke-RestMethod <URL>/health       # same, through the tunnel
+```
+Restart after any change to `.env` or code. Without `REDIS_URL`, sessions live in memory, so every person signs in again after a restart.
+
+### 6. Connect as a human (Claude Code)
+```powershell
+claude mcp add --transport http github <URL>/mcp
+claude                               # inside Claude Code: /mcp -> github -> Authenticate
+```
+Browser: connector consent page (Authorize) -> GitHub (Authorize). Then ask Claude to `call whoami` (expect `type: user`).
+
+**If the tunnel URL changes:** update `PUBLIC_BASE_URL`, the App's callback URL, and the Claude Code entry (`claude mcp remove github`, then add it again), restart the server, and sign in again.
+
+## Machine identity (unattended agents)
+
+Enable once in `.env`, then restart:
+```
+ENABLE_MACHINE_AUTH=true
+GITHUB_APP_ID=<number>
+GITHUB_APP_PRIVATE_KEY_FILE=C:/secrets/your-app.pem        # outside the repo; forward slashes
+MACHINE_STORE_DIR=.machine-store                           # local development; production uses REDIS_URL
+```
+Admin CLI (secrets are printed once and stored only as hashes):
+```powershell
+uv run python -m cli.admin machine-client create --owner platform-team --installation-id <id> --repo <owner>/<repo> [--toolset issues_write] [--days 90]
+uv run python -m cli.admin machine-client list
+uv run python -m cli.admin machine-client update <id> [--add-repo o/r] [--remove-repo o/r] [--add-toolset t] [--remove-toolset t] [--disable | --enable]
+uv run python -m cli.admin machine-client rotate <id>
+uv run python -m cli.admin machine-client revoke <id>
+uv run python -m cli.admin service-key create --client-id <id> [--days 90]
+uv run python -m cli.admin service-key revoke <key_id>
+```
+Get a token and call the server:
+```powershell
+$tok = Invoke-RestMethod -Method Post -Uri <URL>/oauth/machine-token -Body @{grant_type="client_credentials"; client_id="<id>"; client_secret="<secret>"}
+# use $tok.access_token as: Authorization: Bearer <token>   (valid 15 minutes)
+```
+Or give a host a static service key: `claude mcp add --transport http github-agent <URL>/mcp --header "Authorization: Bearer <service key>"`.
+
+- Machine clients are **read-only** unless a write toolset is granted, are limited to an allowlist of repos in one installation, and **can never use destructive tools**.
+- Changes and revocations apply on the next request; authorization is re-read from the registry, not trusted from the token.
+- Machine clients do not see the user-only tools (`get_me`, `get_teams`, `get_team_members`).
+- The token endpoint is `/oauth/machine-token`, not the `/token` endpoint in the OAuth metadata. Not yet tested with Strands, AgentCore or Foundry.
+
+## Write tools
+
+All off by default. A write tool is usable only when the server flag is on **and** the GitHub App has the permission **and** (for machines) the client was granted the toolset.
+
+| Flag | Tools | App permission |
+|---|---|---|
+| `ENABLE_REPOS_WRITE` | create_branch, create_or_update_file (fork_repository: unverified) | Contents: write |
+| `ENABLE_ISSUES_WRITE` | add_issue_comment, update_issue_comment, issue_write, label_write | Issues: write |
+| `ENABLE_PULL_REQUESTS_WRITE` | create_pull_request, update_pull_request, update_pull_request_branch, create_pull_request_review, add_reply_to_pull_request_comment | Pull requests: write, Contents: write |
+| `ENABLE_ACTIONS_WRITE` | run_workflow, rerun_workflow_run, cancel_workflow_run | Actions: write |
+| `ENABLE_REPOS_DESTRUCTIVE` | delete_file (create_repository: unverified) | Contents: write |
+| `ENABLE_PULL_REQUESTS_DESTRUCTIVE` | merge_pull_request | Pull requests: write, Contents: write |
+
+To turn one on: raise the App permission and accept it on the installation page, set the flag in `.env`, restart, and have people sign in again.
+
+Safeguards on every write: an `idempotency_key` is required (same key and arguments replay the stored result; writes are never auto-retried),
+protected branches (`PROTECTED_BRANCHES`, default `main` and `master`) cannot be written to, and every call is audited.
+Destructive tools are two-step: the first call changes nothing and returns an `approval_id` bound to the caller, tool and exact arguments
+(single use, 5 minutes); the call is repeated with that id. The server cannot prove a human saw the preview; that depends on the host
+prompting for tools marked `destructiveHint`.
+
+`fork_repository` and `create_repository` have never been exercised against real GitHub, so they are not registered unless `ENABLE_UNVERIFIED_TOOLS=true`.
+
+## Configuration
+
+`.env.example` lists the settings you normally touch. Everything else has a default:
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `REDIS_URL` | none | Shared state; **required in production** (`rediss://` for TLS) |
+| `ALLOWED_ORIGINS` | `[]` | Extra browser origins, JSON list (for example `["https://claude.ai"]`) |
+| `MCP_OAUTH_CLIENTS` | `[]` | Pre-registered public clients for hosts without CIMD |
+| `PROTECTED_BRANCHES` | `["main","master"]` | Branches writes must never touch; `[]` turns the guard off |
+| `ENABLE_UNVERIFIED_TOOLS` | `false` | Also register fork_repository and create_repository |
+| `LOG_GITHUB_CALLS` | `false` | Log method, path, status and required-permission header of each GitHub call (no tokens or bodies) |
+| `HOST`, `PORT`, `LOG_LEVEL` | `0.0.0.0`, `8000`, `INFO` | Server binding and logging |
+| `TENANT_ID` | `default` | Tenant label on audit records |
+| `ENABLE_CONTEXT`, `_REPOS`, `_GIT`, `_ISSUES`, `_PULL_REQUESTS`, `_ACTIONS` | `true` | Read toolsets |
+| `IDEMPOTENCY_TTL_SECONDS`, `APPROVAL_TTL_SECONDS`, `MACHINE_TOKEN_TTL_SECONDS` | `86400`, `300`, `900` | Lifetimes |
+| `JWT_SIGNING_KEY` + `STORAGE_FERNET_KEY` | derived | Explicit keys instead of `APP_MASTER_KEY` (`cli.genkey --explicit`) |
+| `GITHUB_API_VERSION` | `2022-11-28` | `X-GitHub-Api-Version` header sent to GitHub |
+
+`ENVIRONMENT=production` fails closed: it requires an https `PUBLIC_BASE_URL` and `REDIS_URL`.
 
 ## Layout
 
 ```
 src/
   main.py            composition root (create_server / create_app / run)
-  config/            validated settings (fails closed), toolset + risk enums
-  auth/              GitHub provider (no DCR), redirect policy, storage, token source
-  policy/            Principal + deny-by-default PolicyEngine
-  github/            httpx client (retry GET only, circuit breaker), DTOs, validators, errors
-  service/           business logic per toolset (tools stay thin)
+  config/            validated settings (fails closed), toolset and risk enums
+  auth/              GitHub provider (no DCR), machine registry and tokens, installation tokens
+  policy/            Principal, deny-by-default PolicyEngine, approvals
+  github/            httpx client (retries GET only, circuit breaker), DTOs, validators, errors
+  service/           business logic per toolset (tools stay thin), idempotency, branch guard
   tools/             one module per toolset + registry (flag-gated registration)
-  web/               /health, /readyz, request-id / body-limit middleware
-  observability/     JSON logging with redaction, audit stream
+  web/               /health, /readyz, machine token route, request-id and body-limit middleware
+  observability/     JSON logging with secret redaction, audit stream
+  cli/               admin (machine clients, service keys), appinfo, genkey
 tests/               unit / integration / security
+scripts/             developer tools for the live verification matrix (not used at runtime)
+docs/                runbook, setup guide, plans, tool definitions, verification matrix
 ```
 
-## Run
+Endpoints: `/mcp` (auth required), `/health` (liveness), `/readyz` (Redis ping), `/oauth/machine-token`, `/authorize`, `/token`,
+`/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server`.
 
-```
-cp .env.example .env        # fill in values (see comments)
-uv run python src/main.py
-curl localhost:8000/health
-```
+## Status
 
-Endpoints: `/mcp` (auth required), `/health` (liveness, public), `/readyz` (Redis ping),
-`/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server`,
-`/authorize`, `/token`. Test: `uv run python -m pytest`.
+Verified live against a private sandbox repo: both identities, sign-in, installation tokens, and 44 of 46 tools (see `docs/TOOLSET_MATRIX.md`; `get_teams` needs an organisation permission the App deliberately lacks).
 
-**Operating guide:** `docs/RUNBOOK.md` has every command, the GitHub App create/install steps, the Cloudflare tunnel setup for human and machine identity, operations and troubleshooting.
+Not built yet (see `docs/PRODUCTION_PLAN.md`): per-person write grants, rate limits and a kill switch, metrics, Redis integration tests against a real Redis, deployment automation, an independent security review.
 
-## Machine identity (unattended agents)
-
-```
-python -m cli.admin machine-client create --owner platform-team --installation-id 123456 \n    --repo myorg/api --repo myorg/web [--toolset issues --toolset issues_write ...] [--days 90]
-python -m cli.admin machine-client list | rotate <id> | revoke <id>
-python -m cli.admin machine-client update <id> [--add-repo o/r] [--remove-repo o/r] [--repo o/r ...]
-                                               [--add-toolset t] [--remove-toolset t] [--toolset t ...]
-                                               [--disable | --enable]
-python -m cli.admin service-key create --client-id <id> | revoke <key_id>
-```
-
-- `POST /oauth/machine-token` (`grant_type=client_credentials`, body or HTTP Basic) returns a 15-minute
-  connector JWT (`aud` = `/mcp`). Use it as `Authorization: Bearer`. This is **not** the `/token` endpoint that
-  the OAuth metadata advertises (that one serves interactive clients and rejects `client_credentials`), so
-  agents must be configured with `/oauth/machine-token` explicitly. Not yet tested against Strands/AgentCore/Foundry.
-- Failed-attempt throttling is keyed by client id and source IP, in process. Anyone who knows an agent's client
-  id can trigger its lockout for a few minutes; put a gateway rate limit in front for multi-replica deployments.
-- Foundry-style static bearers: a **service key** (`ghmcp_sk_...`), hashed at rest, <= 90 days, revocable.
-- Machine clients are read-only unless an admin lists write toolsets explicitly, are limited to an
-  allowlist of repos in one installation, and can never use destructive tools. GitHub calls use an installation
-  token minted per client scope (least-privilege permissions derived from the toolsets). Revoking or editing a
-  client takes effect on the next request: authorization is re-read from the registry, not trusted from the token.
-- Needs `ENABLE_MACHINE_AUTH=true`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_FILE`, and `REDIS_URL` (or
-  `MACHINE_STORE_DIR` for development).
-
-## Write tools (all flags off by default)
-
-| Flag | Tools |
-|---|---|
-| `ENABLE_REPOS_WRITE` | create_branch, create_or_update_file (fork_repository: unverified, see below) |
-| `ENABLE_ISSUES_WRITE` | add_issue_comment, update_issue_comment, issue_write, label_write (create/update only) |
-| `ENABLE_PULL_REQUESTS_WRITE` | create_pull_request, update_pull_request, update_pull_request_branch, create_pull_request_review, add_reply_to_pull_request_comment |
-| `ENABLE_ACTIONS_WRITE` | run_workflow, rerun_workflow_run, cancel_workflow_run |
-| `ENABLE_REPOS_DESTRUCTIVE` | delete_file (approval required). create_repository: unverified, see below |
-| `ENABLE_PULL_REQUESTS_DESTRUCTIVE` | merge_pull_request (approval required) |
-
-Every write tool requires an `idempotency_key`: the same key and arguments replays the stored result; the
-same key with different arguments is rejected. Writes are never auto-retried. Destructive tools are two-step:
-the first call changes nothing and returns an `approval_id` bound to the caller, tool and exact arguments
-(single use, 5-minute expiry), and the call is repeated with that id.
-
-**What the approval does and does not guarantee.** Enforced by the server: no one-shot destructive call, and an
-approval only works for the same caller, tool and exact arguments, once, before it expires. *Not* enforced: that a
-human saw it. The model receives the `approval_id` and could repeat the call itself. A human gate depends on the
-host prompting the user for tools marked `destructiveHint`; a server-enforced one would need MCP elicitation
-(stateful sessions, while this server runs `stateless_http`). Destructive toolsets are a global flag, not the
-per-tenant opt-in the plan describes.
-**Unverified tools.** `fork_repository` and `create_repository` have never been exercised against real GitHub (the first
-needs the Administration permission, which the App does not have), so they are **not registered** unless
-`ENABLE_UNVERIFIED_TOOLS=true`, even when their toolsets are on.
-
-**Tool support per caller.** `docs/TOOLSET_MATRIX.md` records, for every tool, what happened for a signed-in user and for a
-machine client and which permission GitHub says each endpoint needs. It is generated from live probe results, and
-`tests/integration/test_matrix_lockin.py` fails if tool visibility, the permission mapping or the document drift from them.
-Each tool declares the caller types it supports; unsupported callers never see it. Denied calls name the missing App
-permission when GitHub reports it.
-
-**Protected branches.** `PROTECTED_BRANCHES` (default `["main","master"]`, glob patterns, `[]` = off) blocks
-`create_or_update_file`, `delete_file` and `create_branch` from touching matching branches. An omitted `branch`
-resolves to the repo's real default branch first, so forgetting to name a branch cannot commit to it. Destructive
-calls are refused before an approval preview is offered. Merging a pull request into a protected base is
-deliberately allowed (it is the point of that tool, and it needs approval).
-`delete_repository` does not exist. A tool the caller's policy denies is hidden from `tools/list`.
-
-## Status vs. the implementation plan
-
-Built: Phases 1-3 (see above), Phase 4 (machine identity: admin CLI, `/oauth/machine-token`,
-service keys, installation-token minting, MultiAuth), and the Phase 5 *tool definitions* with idempotency,
-approvals and audit records.
-
-Not built / not verified: Phase 0 spikes against a real GitHub App (live OAuth, live installation tokens, which
-endpoints accept GitHub App tokens); `push_files`, `sub_issue_write`, pending-review tools, and the security,
-code-scanning, discussions, projects, orgs/users, governance and Copilot toolsets; metrics, rate limits and
-the kill switch; docs/ guides. The Phase 5 exit criterion (security review of D-tier tools) is still open.
-Unverified against real GitHub: installation-token exchange and the permission sets requested for it
-(tested with fakes only), and whether `create_repository` (`/user/repos`) and `update_pull_request_branch` work
-with GitHub App tokens.
-Known limits: idempotency serialises duplicates per process only (no atomic set-if-absent in the shared
-store); the machine-token failure throttle is per process; the registry index used by `list` is not
-concurrency-safe against simultaneous admin commands. Docker build not run.
+Known limits: idempotency serialises duplicates per process only; the machine-token failure throttle is per process; the registry index behind `list` is not safe against simultaneous admin commands; a `Dockerfile` exists but the image has not been built or run.
