@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
 import uvicorn
 from fastmcp import FastMCP
@@ -12,7 +13,6 @@ from fastmcp.server.auth import AuthProvider, MultiAuth
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 
-from config.version import __version__
 from auth import (
     FastMCPTokenSource,
     GitHubAppInstallationTokens,
@@ -30,8 +30,8 @@ from auth.app_jwt import PemAppJwtSigner
 from auth.provider import NoDcrGitHubProvider
 from auth.storage import build_client_storage, build_machine_store
 from config import Settings, load_settings
+from config.version import __version__
 from github import GitHubApi, HttpxGitHubClient
-from web import RequestContextMiddleware, register_health_routes, register_machine_token_route
 from observability import configure_logging
 from observability.github_calls import log_github_call
 from policy import DefaultPolicyEngine, PolicyEngine
@@ -39,8 +39,46 @@ from policy.approvals import ApprovalService
 from service import build_services
 from service.idempotency import IdempotencyStore
 from tools import ToolDeps, ToolRuntime, register_enabled_toolsets
+from web import RequestContextMiddleware, register_health_routes, register_machine_token_route
 
 log = logging.getLogger("github_mcp")
+
+
+@dataclass(frozen=True, slots=True)
+class _MachineAuth:
+    """Everything machine identity adds to the server: how callers are verified and how they get GitHub tokens."""
+
+    auth: AuthProvider
+    registry: MachineRegistry
+    issuer: MachineTokenIssuer
+    installation_tokens: InstallationTokens | None
+
+
+def _wire_machine_auth(
+    settings: Settings,
+    user_provider: NoDcrGitHubProvider,
+    github_api: GitHubApi,
+    registry: MachineRegistry | None,
+    installation_tokens: InstallationTokens | None,
+) -> _MachineAuth:
+    registry = registry or StoreMachineRegistry(build_machine_store(settings))
+    issuer = MachineTokenIssuer(
+        settings.jwt_signing_key.get_secret_value(),
+        issuer=settings.public_base_url,
+        audience=settings.resource_url,
+        ttl_seconds=settings.machine_token_ttl_seconds,
+    )
+    auth = MultiAuth(
+        server=user_provider,
+        verifiers=[MachineJWTVerifier(issuer, registry), ServiceKeyVerifier(registry)],
+    )
+    if installation_tokens is None and settings.github_app_private_key is not None:
+        installation_tokens = GitHubAppInstallationTokens(
+            settings.github_app_id or "",
+            PemAppJwtSigner(settings.github_app_private_key.get_secret_value()),
+            github_api,
+        )
+    return _MachineAuth(auth, registry, issuer, installation_tokens)
 
 
 def create_server(
@@ -65,23 +103,8 @@ def create_server(
         user_provider = build_auth_provider(settings)
         auth = user_provider
         if settings.enable_machine_auth:
-            registry = registry or StoreMachineRegistry(build_machine_store(settings))
-            issuer = MachineTokenIssuer(
-                settings.jwt_signing_key.get_secret_value(),
-                issuer=settings.public_base_url,
-                audience=settings.resource_url,
-                ttl_seconds=settings.machine_token_ttl_seconds,
-            )
-            auth = MultiAuth(
-                server=user_provider,
-                verifiers=[MachineJWTVerifier(issuer, registry), ServiceKeyVerifier(registry)],
-            )
-            if installation_tokens is None and settings.github_app_private_key is not None:
-                installation_tokens = GitHubAppInstallationTokens(
-                    settings.github_app_id or "",
-                    PemAppJwtSigner(settings.github_app_private_key.get_secret_value()),
-                    github_api,
-                )
+            machine = _wire_machine_auth(settings, user_provider, github_api, registry, installation_tokens)
+            auth, registry, issuer, installation_tokens = machine.auth, machine.registry, machine.issuer, machine.installation_tokens
 
     @asynccontextmanager
     async def lifespan(_: FastMCP) -> AsyncIterator[None]:

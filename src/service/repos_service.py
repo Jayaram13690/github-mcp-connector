@@ -7,18 +7,14 @@ from urllib.parse import quote
 
 from github import dto
 from github.errors import GitHubError
-from service.base import BaseService
-
-
-def _repo_path(owner: str, repo: str) -> str:
-    return f"/repos/{quote(owner, safe='')}/{quote(repo, safe='')}"
+from service.base import BaseService, repo_path
 
 
 class ReposService(BaseService):
     async def get_file_contents(
         self, token: str, owner: str, repo: str, path: str, ref: str | None
     ) -> dict[str, Any]:
-        url = f"{_repo_path(owner, repo)}/contents/{quote(path, safe='/')}"
+        url = f"{repo_path(owner, repo)}/contents/{quote(path, safe='/')}"
         data = await self._api.get_json(token, url, {"ref": ref} if ref else None)
         if isinstance(data, list):  # directory listing
             return {
@@ -41,7 +37,7 @@ class ReposService(BaseService):
         }
 
     async def get_commit(self, token: str, owner: str, repo: str, ref: str) -> dict[str, Any]:
-        data = await self._api.get_json(token, f"{_repo_path(owner, repo)}/commits/{quote(ref, safe='')}")
+        data = await self._api.get_json(token, f"{repo_path(owner, repo)}/commits/{quote(ref, safe='')}")
         out = dto.project(data, dto.COMMIT)
         out["files"] = [dto.project(f, dto.PULL_FILE) for f in (data.get("files") or [])[:100]]
         return out
@@ -50,30 +46,30 @@ class ReposService(BaseService):
         self, token: str, owner: str, repo: str, sha: str | None, page: int, per_page: int | None
     ) -> dict[str, Any]:
         data = await self._api.get_json(
-            token, f"{_repo_path(owner, repo)}/commits", self._params(page, per_page, sha=sha)
+            token, f"{repo_path(owner, repo)}/commits", self._params(page, per_page, sha=sha)
         )
         return self._page(data, dto.COMMIT, page, self._size(per_page))
 
     async def list_branches(
         self, token: str, owner: str, repo: str, page: int, per_page: int | None
     ) -> dict[str, Any]:
-        data = await self._api.get_json(token, f"{_repo_path(owner, repo)}/branches", self._params(page, per_page))
+        data = await self._api.get_json(token, f"{repo_path(owner, repo)}/branches", self._params(page, per_page))
         return self._page(data, dto.BRANCH, page, self._size(per_page))
 
     async def list_tags(
         self, token: str, owner: str, repo: str, page: int, per_page: int | None
     ) -> dict[str, Any]:
-        data = await self._api.get_json(token, f"{_repo_path(owner, repo)}/tags", self._params(page, per_page))
+        data = await self._api.get_json(token, f"{repo_path(owner, repo)}/tags", self._params(page, per_page))
         return self._page(data, dto.TAG, page, self._size(per_page))
 
     async def list_releases(
         self, token: str, owner: str, repo: str, page: int, per_page: int | None
     ) -> dict[str, Any]:
-        data = await self._api.get_json(token, f"{_repo_path(owner, repo)}/releases", self._params(page, per_page))
+        data = await self._api.get_json(token, f"{repo_path(owner, repo)}/releases", self._params(page, per_page))
         return self._page(data, dto.RELEASE, page, self._size(per_page))
 
     async def get_latest_release(self, token: str, owner: str, repo: str) -> dict[str, Any]:
-        data = await self._api.get_json(token, f"{_repo_path(owner, repo)}/releases/latest")
+        data = await self._api.get_json(token, f"{repo_path(owner, repo)}/releases/latest")
         out = dto.project(data, dto.RELEASE)
         out["body"] = dto.untrusted_text(data.get("body"), self._settings.max_response_chars)
         return out
@@ -95,7 +91,7 @@ class ReposService(BaseService):
     ) -> dict[str, Any]:
         data = await self._api.get_json(
             token,
-            f"{_repo_path(owner, repo)}/git/trees/{quote(tree_sha, safe='')}",
+            f"{repo_path(owner, repo)}/git/trees/{quote(tree_sha, safe='')}",
             {"recursive": "1"} if recursive else None,
         )
         cap = self._settings.max_page_size * 20

@@ -147,7 +147,7 @@ class Settings(BaseSettings):
         mode="before",
     )
     @classmethod
-    def _empty_redis_is_none(cls, value: object) -> object:
+    def _blank_is_none(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("github_app_client_id", "github_app_client_secret", "jwt_signing_key", mode="after")
@@ -215,21 +215,24 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _production_guards(self) -> Settings:
-        if self.environment.lower() == "production":
+        if self.is_production:
             if urlparse(self.public_base_url).scheme != "https":
                 raise ValueError("PUBLIC_BASE_URL must be https in production")
             if self.redis_url is None:
                 raise ValueError("REDIS_URL is required in production (shared auth state)")
-        if self.enable_machine_auth:
-            if not self.github_app_id or self.github_app_private_key is None:
-                raise ValueError(
-                    "ENABLE_MACHINE_AUTH requires GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_FILE "
-                    "(or GITHUB_APP_PRIVATE_KEY)"
-                )
-            if self.redis_url is None and not self.machine_store_dir:
-                raise ValueError("ENABLE_MACHINE_AUTH requires REDIS_URL (or MACHINE_STORE_DIR for development)")
-            if self.is_production and self.redis_url is None:
-                raise ValueError("machine identity needs Redis in production")
+        return self
+
+    @model_validator(mode="after")
+    def _machine_auth_guards(self) -> Settings:
+        if not self.enable_machine_auth:
+            return self
+        if not self.github_app_id or self.github_app_private_key is None:
+            raise ValueError(
+                "ENABLE_MACHINE_AUTH requires GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_FILE "
+                "(or GITHUB_APP_PRIVATE_KEY)"
+            )
+        if self.redis_url is None and not self.machine_store_dir:
+            raise ValueError("ENABLE_MACHINE_AUTH requires REDIS_URL (or MACHINE_STORE_DIR for development)")
         return self
 
     # -- derived values ---------------------------------------------------

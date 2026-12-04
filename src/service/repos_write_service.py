@@ -6,15 +6,11 @@ from urllib.parse import quote
 
 from github import dto
 from github.errors import GitHubError
-from service.base import BaseService
+from service.base import BaseService, repo_path
 from service.branch_guard import BranchGuard
 
 _COMMIT_RESULT = {"sha": "commit.sha", "html_url": "commit.html_url"}
 _CONTENT_RESULT = {"path": "content.path", "sha": "content.sha", "html_url": "content.html_url"}
-
-
-def _repo(owner: str, repo: str) -> str:
-    return f"/repos/{quote(owner, safe='')}/{quote(repo, safe='')}"
 
 
 class RepoWriteService(BaseService):
@@ -26,7 +22,7 @@ class RepoWriteService(BaseService):
         """The branch a commit will really land on: an omitted branch means the repo's default."""
         if branch:
             return branch
-        return (await self._api.get_json(token, _repo(owner, repo)))["default_branch"]
+        return (await self._api.get_json(token, repo_path(owner, repo)))["default_branch"]
 
     async def check_branch_writable(self, token: str, owner: str, repo: str, branch: str | None) -> None:
         """Pre-flight run before an approval preview, so nobody approves an action that will be refused."""
@@ -39,12 +35,12 @@ class RepoWriteService(BaseService):
         self._guard.ensure_writable(branch)  # also stops creating a ref named like a protected branch
         base = from_branch
         if base is None:
-            base = (await self._api.get_json(token, _repo(owner, repo)))["default_branch"]
-        ref = await self._api.get_json(token, f"{_repo(owner, repo)}/git/ref/heads/{quote(base, safe='/')}")
+            base = (await self._api.get_json(token, repo_path(owner, repo)))["default_branch"]
+        ref = await self._api.get_json(token, f"{repo_path(owner, repo)}/git/ref/heads/{quote(base, safe='/')}")
         created = await self._api.send_json(
             token,
             "POST",
-            f"{_repo(owner, repo)}/git/refs",
+            f"{repo_path(owner, repo)}/git/refs",
             {"ref": f"refs/heads/{branch}", "sha": ref["object"]["sha"]},
         )
         return {"branch": branch, "from": base, "sha": created["object"]["sha"]}
@@ -70,7 +66,7 @@ class RepoWriteService(BaseService):
         if sha:
             body["sha"] = sha  # required by GitHub when updating an existing file
         data = await self._api.send_json(
-            token, "PUT", f"{_repo(owner, repo)}/contents/{quote(path, safe='/')}", body
+            token, "PUT", f"{repo_path(owner, repo)}/contents/{quote(path, safe='/')}", body
         )
         return {"file": dto.project(data, _CONTENT_RESULT), "commit": dto.project(data, _COMMIT_RESULT)}
 
@@ -78,7 +74,7 @@ class RepoWriteService(BaseService):
         self, token: str, owner: str, repo: str, organization: str | None
     ) -> dict[str, Any]:
         data = await self._api.send_json(
-            token, "POST", f"{_repo(owner, repo)}/forks", {"organization": organization} if organization else {}
+            token, "POST", f"{repo_path(owner, repo)}/forks", {"organization": organization} if organization else {}
         )
         return dto.project(data, dto.REPO)
 
@@ -91,7 +87,7 @@ class RepoWriteService(BaseService):
         if branch:
             body["branch"] = branch
         data = await self._api.send_json(
-            token, "DELETE", f"{_repo(owner, repo)}/contents/{quote(path, safe='/')}", body
+            token, "DELETE", f"{repo_path(owner, repo)}/contents/{quote(path, safe='/')}", body
         )
         return {"deleted": path, "commit": dto.project(data, _COMMIT_RESULT)}
 
